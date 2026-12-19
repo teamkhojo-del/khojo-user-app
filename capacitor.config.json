@@ -1,0 +1,9 @@
+﻿{
+  "appId": "com.khojo.app",
+  "appName": "Khojo",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}
