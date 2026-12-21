@@ -1,28 +1,35 @@
-﻿const request = async (path, options = {}) => {
-  const token = localStorage.getItem('khojo_jwt') || '';
-  const config = {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
-    },
-    ...options
-  };
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 
-  let res;
-  try {
-    res = await fetch(`http://localhost:5000/api${path}`, config);
-  } catch {
-    res = await fetch(`http://10.0.2.2:5000/api${path}`, config);
+// ADB mode uses the developer's explicit port forward, including on a physical phone.
+export const useAdb = () => globalThis.localStorage?.getItem('khojo_adb') === 'yes'
+export const toggleAdb = () => localStorage.setItem('khojo_adb', useAdb() ? 'no' : 'yes')
+const request = async (path, options = {}) => {
+  const token = globalThis.localStorage?.getItem('khojo_jwt');
+  const method = options.method || 'GET';
+  const headers = { Accept: 'application/json', 'Content-Type': 'application/json',
+    ...(token ? { Authorization: 'Bearer ' + token } : {}) };
+  // Choose the host once. A failed response must never replay a write.
+  if (Capacitor.getPlatform() === 'android') {
+    const response = await CapacitorHttp.request({
+      url: (useAdb() ? 'http://127.0.0.1:15000/api' : 'http://10.0.2.2:5000/api') + path,
+      method, headers, disableRedirects:true,
+      ...(options.body ? {data: JSON.parse(options.body)} : {}),
+      connectTimeout: 6000, readTimeout: 20000
+    });
+    if (response.status < 200 || response.status >= 300) throw Error('HTTP ' + response.status);
+    return typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
   }
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || `HTTP ${res.status}`);
-  }
-  return res.json();
+  const base = typeof window === 'undefined' ? 'http://127.0.0.1:5000/api' : '/api';
+  const response = await fetch(base + path, {...options, headers, signal: AbortSignal.timeout(20000)});
+  if (!response.ok) throw Error('HTTP ' + response.status);
+  return response.json();
 };
 
 export const khojoApi = {
+  health: () => request('/health'),
+  addBucket: title => request('/users/me/bucket-list', {method:'POST',body:JSON.stringify({title})}),
+  toggleBucket: id => request('/users/me/bucket-list/' + id, {method:'PATCH',body:'{}'}),
+  updateTrip: (id,data) => request('/trips/' + id,{method:'PATCH',body:JSON.stringify(data)}),
   login: (payload) => request('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
   register: (payload) => request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   getMyProfile: () => request('/users/me'),

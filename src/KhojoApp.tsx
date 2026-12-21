@@ -1,17 +1,25 @@
+import { Capacitor } from '@capacitor/core'
+import { khojoApi, useAdb, toggleAdb } from './api/khojoApi.js'
+import { remote, mergeRows, asPost, asTrip, asChallenge, persistTrip, postMedia } from './api/localData.js'
+import PostComposer,{emptyPost,type PostDraft,type TripLink} from './PostComposer'
+import {CallButtons, ChatComposer, DemoCall, ToolMessage, type ChatPanel} from './ChatTools'
+import {Comments, CommentPreview, CommentButton} from './Comments'
+import {initialThreads, newPostThread, type CommentPost} from './commentData'
+import StoryViewer, {type Story} from './StoryViewer';
+import { Studio, Logo } from './Studio';
+import { Wifi } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
-import { khojoApi } from './api/khojoApi.js';
 import {
   Smartphone,
   Eye,
   EyeOff,
-  ChevronLeft,
+  ChevronLeft, ChevronRight,
   ChevronDown,
   ArrowLeft,
   ArrowRight,
   Bell,
   BellOff,
   MessageCircle,
-  MessageSquare,
   Plus,
   MapPin,
   Users,
@@ -47,7 +55,6 @@ import {
   Image as ImageIcon,
   Ban,
   Info,
-  Paperclip,
   Send,
   RotateCw,
   Crosshair,
@@ -55,74 +62,15 @@ import {
   Calendar,
   AlertCircle
 } from 'lucide-react';
-
 /**
  * Khojo User App Prototype (Light Mode — iOS & Android)
  * Step-by-step modular architecture built for Indian travelers:
  * 1. Splash -> 2. Onboarding (3 steps) -> 3. Welcome -> 3b. Register Account (9 steps) -> 4. Sign In / OTP
  * 5. Home & 6 Core Modules -> 6. Profile -> 7. Notifications -> 8 & 9. Chats & Thread
  */
-
 // White Rounded-Square "k" Brand Mark (Splash & Auth Welcome)
-const KhojoLogoMark = ({ className = 'w-16 h-16' }) => (
-  <div
-    className={`${className} rounded-2xl bg-white shadow-lg flex items-center justify-center p-2.5 select-none`}
-  >
-    <svg viewBox="0 0 64 64" className="w-full h-full" fill="none">
-      <path
-        d="M16 10H26V32L42 18H54L36 33L55 54H42L26 36V54H16V10Z"
-        fill="#1F2937"
-      />
-    </svg>
-  </div>
-);
-
-// Full "khojo" Wordmark Logo with Compass Magnifying-Glass "o" (Registration & Setup Screens)
-const KhojoWordmarkLogo = ({ className = 'h-12' }) => (
-  <svg
-    viewBox="0 0 250 76"
-    className={`${className} w-auto select-none`}
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    {/* White Rounded Square with "k" Cutout */}
-    <rect x="6" y="10" width="44" height="44" rx="9" fill="#FFFFFF" />
-    <path
-      d="M16 10H24V31L36 20H46L32 32L47 54H37L24 35V54H16V10Z"
-      fill="#3B126E"
-    />
-    {/* Lowercase "h" */}
-    <path
-      d="M57 12H64V28C66 25.5 69 24 72.5 24C78.5 24 82 28 82 34.5V54H75V35.5C75 31.5 73 29.5 69.8 29.5C66.5 29.5 64 31.8 64 35.8V54H57V12Z"
-      fill="#FFFFFF"
-    />
-    {/* Magnifying Glass + Compass Needle forming first "o" */}
-    <circle cx="106" cy="39" r="14.5" stroke="#FFFFFF" strokeWidth="4.2" />
-    <circle cx="106" cy="39" r="10.5" stroke="#FFFFFF" strokeWidth="1" strokeOpacity="0.65" />
-    {/* Compass Needle */}
-    <polygon points="113,32 108,41 104,37" fill="#FFFFFF" />
-    <polygon points="99,46 104,37 108,41" fill="#FFFFFF" fillOpacity="0.55" />
-    {/* Magnifying Glass Handle */}
-    <rect
-      x="97"
-      y="52"
-      width="6.5"
-      height="19"
-      rx="2.5"
-      transform="rotate(24 97 52)"
-      fill="#FFFFFF"
-    />
-    {/* Lowercase "j" */}
-    <circle cx="133" cy="16" r="3.8" fill="#FFFFFF" />
-    <path
-      d="M136.5 25V53C136.5 60 132.5 64 126 64C123.5 64 121.5 63.5 120 62.8L121.5 57.5C122.5 58 123.8 58.3 125.2 58.3C128.2 58.3 129.5 56.5 129.5 52.8V25H136.5Z"
-      fill="#FFFFFF"
-    />
-    {/* Lowercase "o" */}
-    <circle cx="158" cy="39.5" r="13" stroke="#FFFFFF" strokeWidth="5.5" />
-  </svg>
-);
-
+const KhojoLogoMark = ({className=''})=><div className={className+' flex items-center justify-center text-white'}><Logo/></div>
+const KhojoWordmarkLogo = ({className=''})=><div className={className+' text-white'}><Logo/></div>
 // Custom Crisp SVG Illustrations for the 3 Onboarding Screens
 const OnboardingIllustration = ({ step }) => {
   if (step === 0) {
@@ -202,7 +150,6 @@ const OnboardingIllustration = ({ step }) => {
       </svg>
     );
   }
-
   if (step === 1) {
     // Screen 2: "Plan your Perfect Vacation" — Tent, campfire & camper
     return (
@@ -260,7 +207,6 @@ const OnboardingIllustration = ({ step }) => {
       </svg>
     );
   }
-
   // Screen 3: "Compete in Fun Eco-Challenges" — Traveler watering potted plants
   return (
     <svg viewBox="0 0 340 320" className="w-full max-w-[310px] h-auto mx-auto">
@@ -313,7 +259,6 @@ const OnboardingIllustration = ({ step }) => {
     </svg>
   );
 };
-
 // Google & Facebook Social Auth Buttons
 const GoogleLogo = () => (
   <svg viewBox="0 0 24 24" className="w-5 h-5">
@@ -335,13 +280,11 @@ const GoogleLogo = () => (
     />
   </svg>
 );
-
 const FacebookLogo = () => (
   <svg viewBox="0 0 24 24" className="w-5 h-5" fill="#1877F2">
     <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047v-2.66c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971H15.83c-1.491 0-1.956.93-1.956 1.886v2.264h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z" />
   </svg>
 );
-
 // Overlapping Pentagonal Shield Badges for Profile Overview ("41 Challenges Completed")
 const ProfileShieldBadges = () => {
   const shields = [
@@ -373,7 +316,6 @@ const ProfileShieldBadges = () => {
     </div>
   );
 };
-
 // Single Pentagonal Shield Badge for Search -> Challenges Grid
 const ChallengeSingleShield = ({ variant = 'red', size = 'md' }) => {
   const fillMap = {
@@ -419,7 +361,6 @@ const ChallengeSingleShield = ({ variant = 'red', size = 'md' }) => {
     </svg>
   );
 };
-
 // Subtle Repeating Travel Doodle SVG Pattern for Chat Thread Wallpaper
 const TravelDoodleWallpaper = () => (
   <svg
@@ -467,7 +408,6 @@ const TravelDoodleWallpaper = () => (
     <rect width="100%" height="100%" fill="url(#khojoTravelDoodle)" />
   </svg>
 );
-
 // Custom Squad Emblem Badges (Weekend Warriors, Adventure Squads, Sunday Skaters, Nature's Paradise)
 const SquadEmblemCircle = ({ type }) => {
   if (type === 'warriors') {
@@ -514,14 +454,12 @@ const SquadEmblemCircle = ({ type }) => {
     </div>
   );
 };
-
 // Reusable Phone SVG Icon for Business Contact Tab
 const PhoneSvgIcon = ({ className = 'w-3.5 h-3.5' }) => (
   <svg viewBox="0 0 24 24" className={className} fill="currentColor">
     <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.07 21 3 13.93 3 5a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
   </svg>
 );
-
 // Safe Inline SVG Icons (avoids version-specific lucide-react name mismatches)
 const ProfileSquareIcon = ({ className = 'w-4 h-4' }) => (
   <svg
@@ -538,7 +476,6 @@ const ProfileSquareIcon = ({ className = 'w-4 h-4' }) => (
     <path d="M7 21v-1a5 5 0 0 1 10 0v1" />
   </svg>
 );
-
 const PollsBarIcon = ({ className = 'w-5 h-5' }) => (
   <svg
     viewBox="0 0 24 24"
@@ -554,7 +491,6 @@ const PollsBarIcon = ({ className = 'w-5 h-5' }) => (
     <line x1="6" y1="20" x2="6" y2="14" />
   </svg>
 );
-
 const DoubleCheckIcon = ({ className = 'w-3.5 h-3.5' }) => (
   <svg
     viewBox="0 0 24 24"
@@ -569,21 +505,27 @@ const DoubleCheckIcon = ({ className = 'w-3.5 h-3.5' }) => (
     <path d="m22 10-7.5 7.5L13 16" />
   </svg>
 );
-
 // Component-Level Error Boundary for Safe Recovery
-class KhojoErrorBoundary extends React.Component {
+interface FeedPost {
+ id:string;author:string;handle:string;avatar:string;location:string;time:string;title:string
+ caption:string;image:string;likes:number;ecoTag:string;photos?:string[];looks?:string[];people?:string[];topics?:string[];trip?:TripLink
+}
+interface Chat {
+ id:string;name:string;handle:string;lastMsg:string;time:string;avatar?:string
+ ring?:boolean;msgType?:string;tick?:string;timeOrange?:boolean;pinned?:boolean
+ muted?:boolean;unread?:string;isSquadLogo?:boolean
+}
+class KhojoErrorBoundary extends React.Component<React.PropsWithChildren, {hasError:boolean;errorMessage:string}> {
   constructor(props) {
     super(props);
     this.state = { hasError: false, errorMessage: '' };
   }
-
   static getDerivedStateFromError(error) {
     return {
       hasError: true,
       errorMessage: error?.message || 'Something went wrong while rendering Khojo.'
     };
   }
-
   render() {
     if (this.state.hasError) {
       return (
@@ -612,16 +554,23 @@ class KhojoErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
-
-function KhojoAppContent() {
+const makeDays=(start,count)=>{
+ const date=new Date(start+'T12:00:00')
+ return Array.from({length:count},(_,i)=>{
+  const dayLabel=date.toLocaleDateString('en-GB',{weekday:'short'})
+  const dateLabel=date.toLocaleDateString('en-GB',{day:'numeric',month:'short'})
+  date.setDate(date.getDate()+1)
+  return {dayLabel,dateLabel,mapDayLabel:'Day '+(i+1)}
+ })
+}
+const defaultPlan={id:'default',city:'Rishikesh',location:'Rishikesh, Uttarakhand',from:'Delhi',start:'2025-09-14',people:'2 Travelers',mode:'custom',tags:['Adventure','Nature'],budget:50000,image:'photos/photo-1544735716-392fe2489ffa.jpg'}
+function KhojoAppContent({restart}) {
   // Device Preview Frame Mode: 'ios' | 'android'
   const [deviceOS, setDeviceOS] = useState('android');
-
   // Navigation Screen State
   const [screen, setScreen] = useState('home');
   const [onboardingStep, setOnboardingStep] = useState(0);
   const [selectedBuddyProfile, setSelectedBuddyProfile] = useState(null);
-
   // Business Profile & Create Review State ("Sky Paragliding")
   const [businessSubTab, setBusinessSubTab] = useState('activities'); // 'activities' | 'reviews' | 'gallery' | 'contact'
   const [businessActivityQuery, setBusinessActivityQuery] = useState('');
@@ -634,19 +583,19 @@ function KhojoAppContent() {
   const [reviewPhotos, setReviewPhotos] = useState([
     {
       id: 'rp1',
-      url: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=400&q=80'
+      url: 'photos/photo-1524492412937-b28074a5d7da.jpg'
     },
     {
       id: 'rp2',
-      url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80'
+      url: 'photos/photo-1507525428034-b723cf961d3e.jpg'
     },
     {
       id: 'rp3',
-      url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=400&q=80'
+      url: 'photos/photo-1500382017468-9049fed747ef.jpg'
     },
     {
       id: 'rp4',
-      url: 'https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=400&q=80'
+      url: 'photos/photo-1570168007204-dfb528c6958f.jpg'
     }
   ]);
   const [businessReviews, setBusinessReviews] = useState([
@@ -655,16 +604,16 @@ function KhojoAppContent() {
       author: 'Rajesh Kumar',
       handle: '@RajeshPhotography',
       avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+        'photos/photo-1507003211169-0a1dd7228f2d.jpg',
       activity: 'Paragliding - Adult',
       rating: 4,
       date: '14th Sept 2025',
       text: 'I had so much fun, never expected to enjoy paragliding this much. The instructors were super calm and the valley views were unreal!',
       photos: [
-        'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=500&q=80',
-        'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=500&q=80',
-        'https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=500&q=80',
-        'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1506744038136-46273834b3fb.jpg',
+        'photos/photo-1544735716-392fe2489ffa.jpg',
+        'photos/photo-1593693397690-362cb9666fc2.jpg',
+        'photos/photo-1505118380757-91f5f5632de0.jpg'
       ],
       extraPhotosCount: 5,
       likes: 500
@@ -674,7 +623,7 @@ function KhojoAppContent() {
       author: 'Dhruv Sharma',
       handle: '@SDhruv',
       avatar:
-        'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80',
+        'photos/photo-1506794778202-cad84cf45f1d.jpg',
       activity: 'Paragliding - Kids',
       rating: 4,
       date: '14th Sept 2025',
@@ -684,7 +633,6 @@ function KhojoAppContent() {
       likes: 500
     }
   ]);
-
   // Home Feed Interactive Polls & AI-Matched Buddies State
   const [quickPollChoice, setQuickPollChoice] = useState('Chennai');
   const [quickPollTotal, setQuickPollTotal] = useState(14);
@@ -696,7 +644,6 @@ function KhojoAppContent() {
   });
   const [followedBuddies, setFollowedBuddies] = useState({});
   const [squadAddedBuddies, setSquadAddedBuddies] = useState({});
-
   const homeAiBuddies = [
     {
       id: 'ab1',
@@ -708,7 +655,7 @@ function KhojoAppContent() {
       ageGender: '28 Male (He/Him)',
       bio: 'Wanderlust runs deep 🌍✈️.\nCurrently navigating life one passport stamp at a time',
       avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
+        'photos/photo-1507003211169-0a1dd7228f2d.jpg',
       cardBg: null
     },
     {
@@ -721,9 +668,9 @@ function KhojoAppContent() {
       ageGender: '27 Male (He/Him)',
       bio: 'Slow mornings, local cafes & Himalayan passes ☕🏔️',
       avatar:
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80',
+        'photos/photo-1500648767791-00dcc994a43e.jpg',
       cardBg:
-        'https://images.unsplash.com/photo-1525351484163-7529414342d8?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1464822759023-fed622ff2c3b.jpg'
     },
     {
       id: 'ab3',
@@ -735,12 +682,11 @@ function KhojoAppContent() {
       ageGender: '26 Female (She/Her)',
       bio: 'Documenting offbeat Indian trails & eco-homestays 🌿📸',
       avatar:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+        'photos/photo-1534528741775-53994a69daeb.jpg',
       cardBg:
-        'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1524504388940-b1c1722653e1.jpg'
     }
   ];
-
   // Feature 1: Smart Travel Matching & Explore Squads State
   const [matchMode, setMatchMode] = useState('one-trip'); // 'one-trip' | 'long-term'
   const [connectedMatches, setConnectedMatches] = useState({});
@@ -755,10 +701,9 @@ function KhojoAppContent() {
   const [newSquadDescription, setNewSquadDescription] = useState('');
   const [newSquadTags, setNewSquadTags] = useState([]);
   const [newSquadPrivacy, setNewSquadPrivacy] = useState('Open To All'); // 'Invite Only' | 'Open To All'
-  const [newSquadBannerUploaded, setNewSquadBannerUploaded] = useState(false);
-  const [newSquadAvatarUploaded, setNewSquadAvatarUploaded] = useState(false);
+  const [newSquadBannerUploaded, setNewSquadBannerUploaded] = useState('');
+  const [newSquadAvatarUploaded, setNewSquadAvatarUploaded] = useState('');
   const [squadMemberConnected, setSquadMemberConnected] = useState({});
-
   // Squad 6-Pill Sub-Pages Interactive State (Leaderboard, Challenges, Timeline, Polls)
   const [challengeFilterPill, setChallengeFilterPill] = useState('Khojo Challenges');
   const [timelineYear, setTimelineYear] = useState('2025');
@@ -775,7 +720,6 @@ function KhojoAppContent() {
   const [customSquadChallenges, setCustomSquadChallenges] = useState([]);
   const [customTimelineItems, setCustomTimelineItems] = useState([]);
   const [customSquadPolls, setCustomSquadPolls] = useState([]);
-
   // Create Poll Full-Screen State
   const [pollQuestionInput, setPollQuestionInput] = useState('');
   const [pollOptionsInput, setPollOptionsInput] = useState(['North Indian Food', '']);
@@ -786,19 +730,19 @@ function KhojoAppContent() {
   const [createSquadMembers, setCreateSquadMembers] = useState([
     {
       id: 'csm1',
-      name: 'Rajesh Kumar',
-      handle: '@rajadventures',
+      name: 'Priya Singh',
+      handle: '@priyawalks',
       isLeader: true,
       avatar:
-        'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1524504388940-b1c1722653e1.jpg'
     },
     {
       id: 'csm2',
-      name: 'Rajesh Kumar',
-      handle: '@rajadventures',
+      name: 'Amit Verma',
+      handle: '@AmitP',
       isLeader: false,
       avatar:
-        'https://images.unsplash.com/photo-1525351484163-7529414342d8?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1506794778202-cad84cf45f1d.jpg'
     },
     {
       id: 'csm3',
@@ -806,7 +750,7 @@ function KhojoAppContent() {
       handle: '@rajadventures',
       isLeader: false,
       avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1507003211169-0a1dd7228f2d.jpg'
     }
   ]);
   const [squadTripPosts, setSquadTripPosts] = useState([
@@ -819,7 +763,7 @@ function KhojoAppContent() {
       destination: 'Dehradun',
       duration: '3D/2N',
       image:
-        'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80'
+        'photos/photo-1519681393784-d120267933ba.jpg'
     },
     {
       id: 'sqtrip-2',
@@ -830,10 +774,9 @@ function KhojoAppContent() {
       destination: 'Spiti Valley',
       duration: '6D/5N',
       image:
-        'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=900&q=80'
+        'photos/photo-1626621341517-bbf3d9990a23.jpg'
     }
   ]);
-
   const [squadProfilesData, setSquadProfilesData] = useState({
     'weekend-warriors': {
       id: 'weekend-warriors',
@@ -843,7 +786,7 @@ function KhojoAppContent() {
       rating: '4.2',
       coverPhotoCount: '3/11',
       coverUrl:
-        'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=900&q=80',
+        'photos/photo-1579783902614-a3fb3927b6a5.jpg',
       emblemType: 'warriors',
       challenges: [
         { id: 'c1', label: 'Local Hero', variant: 'red' },
@@ -859,7 +802,7 @@ function KhojoAppContent() {
           points: 2000,
           ribbonColor: '#D99B26',
           avatar:
-            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
+            'photos/photo-1507003211169-0a1dd7228f2d.jpg'
         },
         {
           rank: 2,
@@ -868,7 +811,7 @@ function KhojoAppContent() {
           points: 1500,
           ribbonColor: '#9CA3AF',
           avatar:
-            'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80'
+            'photos/photo-1544005313-94ddf0286df2.jpg'
         },
         {
           rank: 3,
@@ -877,7 +820,7 @@ function KhojoAppContent() {
           points: 500,
           ribbonColor: '#B45309',
           avatar:
-            'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80'
+            'photos/photo-1506794778202-cad84cf45f1d.jpg'
         }
       ],
       totalTripsLabel: '(11 Trips)',
@@ -890,7 +833,7 @@ function KhojoAppContent() {
           members: '8 Members',
           duration: '3D/2N',
           image:
-            'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=400&q=80'
+            'photos/photo-1544735716-392fe2489ffa.jpg'
         },
         {
           id: 'pt2',
@@ -900,13 +843,13 @@ function KhojoAppContent() {
           members: '12 Members',
           duration: '2D/1N',
           image:
-            'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=400&q=80'
+            'photos/photo-1587474260584-136574528ed5.jpg'
         }
       ],
       gallery: [
-        'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=400&q=80',
-        'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
-        'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=400&q=80'
+        'photos/photo-1524492412937-b28074a5d7da.jpg',
+        'photos/photo-1507525428034-b723cf961d3e.jpg',
+        'photos/photo-1500382017468-9049fed747ef.jpg'
       ],
       plannedTrip: {
         id: 'sqtrip-1',
@@ -914,20 +857,20 @@ function KhojoAppContent() {
         duration: '3D/2N',
         handle: '@RajeshPhotography',
         image:
-          'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80'
+          'photos/photo-1519681393784-d120267933ba.jpg'
       },
       featuredPost: {
         author: 'Rajesh Kumar',
         handle: '@RajeshPhotography',
         avatar:
-          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80',
+          'photos/photo-1506794778202-cad84cf45f1d.jpg',
         location: 'Chennai',
         time: 'Sept 14, 03:44PM',
         title: 'Bidholi Hills',
         caption:
           'This has become my new favorite place in the world. Amazing mountain views',
         image:
-          'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80',
+          'photos/photo-1506905925346-21bda4d32df4.jpg',
         likes: 500,
         comments: 50
       },
@@ -947,7 +890,7 @@ function KhojoAppContent() {
       rating: '4.8',
       coverPhotoCount: '5/14',
       coverUrl:
-        'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80',
+        'photos/photo-1464822759023-fed622ff2c3b.jpg',
       emblemType: 'nomads',
       challenges: [
         { id: 'hn1', label: 'Summit\nSeeker', variant: 'blue' },
@@ -963,7 +906,7 @@ function KhojoAppContent() {
           points: 2450,
           ribbonColor: '#D99B26',
           avatar:
-            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
+            'photos/photo-1500648767791-00dcc994a43e.jpg'
         },
         {
           rank: 2,
@@ -972,7 +915,7 @@ function KhojoAppContent() {
           points: 1820,
           ribbonColor: '#9CA3AF',
           avatar:
-            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+            'photos/photo-1534528741775-53994a69daeb.jpg'
         },
         {
           rank: 3,
@@ -981,7 +924,7 @@ function KhojoAppContent() {
           points: 940,
           ribbonColor: '#B45309',
           avatar:
-            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
+            'photos/photo-1507003211169-0a1dd7228f2d.jpg'
         }
       ],
       totalTripsLabel: '(16 Trips)',
@@ -994,7 +937,7 @@ function KhojoAppContent() {
           members: '10 Members',
           duration: '6D/5N',
           image:
-            'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=400&q=80'
+            'photos/photo-1626621341517-bbf3d9990a23.jpg'
         },
         {
           id: 'hn-pt2',
@@ -1004,13 +947,13 @@ function KhojoAppContent() {
           members: '9 Members',
           duration: '4D/3N',
           image:
-            'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80'
+            'photos/photo-1464822759023-fed622ff2c3b.jpg'
         }
       ],
       gallery: [
-        'https://images.unsplash.com/photo-1518002054494-3a6f94352e9d?auto=format&fit=crop&w=400&q=80',
-        'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=400&q=80',
-        'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=400&q=80'
+        'photos/photo-1518002054494-3a6f94352e9d.jpg',
+        'photos/photo-1506905925346-21bda4d32df4.jpg',
+        'photos/photo-1501785888041-af3ef285b470.jpg'
       ],
       plannedTrip: {
         id: 'sqtrip-2',
@@ -1018,20 +961,20 @@ function KhojoAppContent() {
         duration: '6D/5N',
         handle: '@AaravExplores',
         image:
-          'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=900&q=80'
+          'photos/photo-1626621341517-bbf3d9990a23.jpg'
       },
       featuredPost: {
         author: 'Aarav Mehta',
         handle: '@AaravExplores',
         avatar:
-          'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+          'photos/photo-1500648767791-00dcc994a43e.jpg',
         location: 'Kaza',
         time: 'Oct 04, 06:15AM',
         title: 'Key Monastery Dawn',
         caption:
           'Zero-plastic high altitude expedition across Spiti Valley with our Himalayan Nomads squad!',
         image:
-          'https://images.unsplash.com/photo-1518002054494-3a6f94352e9d?auto=format&fit=crop&w=900&q=80',
+          'photos/photo-1518002054494-3a6f94352e9d.jpg',
         likes: 640,
         comments: 72
       },
@@ -1044,7 +987,6 @@ function KhojoAppContent() {
       }
     }
   });
-
   const squadAiBuddies = [
     {
       id: 'sab1',
@@ -1057,7 +999,7 @@ function KhojoAppContent() {
       ageGender: '27 Male (He/Him)',
       bio: 'Completed 12 Himalayan squad expeditions with Weekend Warriors 🏔️',
       avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
+        'photos/photo-1507003211169-0a1dd7228f2d.jpg',
       cardBg: null
     },
     {
@@ -1071,9 +1013,9 @@ function KhojoAppContent() {
       ageGender: '28 Male (He/Him)',
       bio: 'Cafe hopping, sunrise treks & squad roadtrips across North India ☕',
       avatar:
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80',
+        'photos/photo-1500648767791-00dcc994a43e.jpg',
       cardBg:
-        'https://images.unsplash.com/photo-1525351484163-7529414342d8?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1464822759023-fed622ff2c3b.jpg'
     },
     {
       id: 'sab3',
@@ -1086,12 +1028,11 @@ function KhojoAppContent() {
       ageGender: '28 Male (He/Him)',
       bio: 'Wanderlust runs deep 🌍✈️. Currently navigating life one passport stamp at a time',
       avatar:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+        'photos/photo-1534528741775-53994a69daeb.jpg',
       cardBg:
-        'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1524504388940-b1c1722653e1.jpg'
     }
   ];
-
   // Sign-In & Auth Form State
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -1099,7 +1040,6 @@ function KhojoAppContent() {
   const [otpMode, setOtpMode] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [isRegisterMode, setIsRegisterMode] = useState(false);
-
   // 9-Step Register Account & Profile Setup State
   const [regStep, setRegStep] = useState(1); // 1..9
   const [regCountryCode, setRegCountryCode] = useState('+91');
@@ -1122,7 +1062,6 @@ function KhojoAppContent() {
   const [friendDeckIndex, setFriendDeckIndex] = useState(0);
   const [addedFriendIds, setAddedFriendIds] = useState({});
   const [joinedRegSquads, setJoinedRegSquads] = useState({});
-
   const friendCandidates = [
     {
       id: 'fc1',
@@ -1130,7 +1069,7 @@ function KhojoAppContent() {
       pronouns: '(she/her)',
       handle: '@priya.s',
       photo:
-        'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=600&q=80',
+        'photos/photo-1524504388940-b1c1722653e1.jpg',
       tags: ['Nature', 'Culture', 'Food'],
       badges: 48,
       trips: 19,
@@ -1143,7 +1082,7 @@ function KhojoAppContent() {
       pronouns: '(he/him)',
       handle: '@aarav.m',
       photo:
-        'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=600&q=80',
+        'photos/photo-1506794778202-cad84cf45f1d.jpg',
       tags: ['Adventure', 'Photography', 'Nature'],
       badges: 34,
       trips: 14,
@@ -1156,7 +1095,7 @@ function KhojoAppContent() {
       pronouns: '(she/her)',
       handle: '@kavita.p',
       photo:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
+        'photos/photo-1534528741775-53994a69daeb.jpg',
       tags: ['History', 'Culture', 'Food'],
       badges: 52,
       trips: 22,
@@ -1164,196 +1103,41 @@ function KhojoAppContent() {
       followers: 340
     }
   ];
-
   const regSquadOptions = [
     {
       id: 'rs1',
       name: 'Food\nFanatics',
       image:
-        'https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1565958011703-44f9829ba187.jpg'
     },
     {
       id: 'rs2',
       name: 'Sunday\nSkaters',
       image:
-        'https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1520045892732-304bc3ac5d8e.jpg'
     },
     {
       id: 'rs3',
       name: 'Sunday\nSkaters',
       image:
-        'https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1520045892732-304bc3ac5d8e.jpg'
     },
     {
       id: 'rs4',
       name: 'Sunday\nSkaters',
       image:
-        'https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1520045892732-304bc3ac5d8e.jpg'
     }
   ];
-
   // Toast Notification State
   const [toastMsg, setToastMsg] = useState('');
+  const copyText=async (s)=>{try{await navigator.clipboard.writeText(s);showToast('Copied to clipboard')}catch{showToast('Clipboard unavailable in this preview')}}
+  const toastTimer=React.useRef(null)
   const showToast = (msg) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 8000);
+    clearTimeout(toastTimer.current)
+    toastTimer.current=setTimeout(() => setToastMsg(''), 2600);
   };
-
-  const setFeedPosts = (updater) => {
-    setFeedPostsState((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      if (Array.isArray(next) && next.length > prev.length && next[0]) {
-        const c = next[0];
-        khojoApi.createPost({ title: c.title, caption: c.caption, media_urls: [c.image || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80'], location_name: c.location, categories: ['Adventure'] }).then(() => showToast('Saved post to PostgreSQL!')).catch((e) => showToast('DB Error: ' + e.message));
-      }
-      return next;
-    });
-  };
-
-  const setMyUpcomingTripsList = (updater) => {
-    setMyUpcomingTripsListState((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      if (Array.isArray(next) && next.length > prev.length && next[0]) {
-        const c = next[0];
-        khojoApi.createTrip({ title: c.title, destination: c.location, status: c.status || 'Draft', duration_label: c.duration || '3D/2N', preferred_activities: c.tags || ['Adventure', 'Nature'], cover_url: c.image }).then(() => showToast('Saved trip to PostgreSQL!')).catch((e) => showToast('DB Error: ' + e.message));
-      }
-      return next;
-    });
-  };
-
-  const setWalletCoinsBalance = (updater) => {
-    setWalletCoinsBalanceState((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      if (typeof next === 'number' && next > prev) {
-        const d = next - prev;
-        khojoApi.topUpCoins(d, Math.round(d * 0.8)).catch(() => {});
-      }
-      return next;
-    });
-  };
-
-  const setBucketList = (updater) => {
-    setBucketListState((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      if (Array.isArray(next) && next.length > prev.length) {
-        const added = next[next.length - 1];
-        if (added?.text) {
-          fetch('http://10.0.2.2:5000/api/users/me/bucket-list', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title: added.text })
-          }).catch(() => {});
-        }
-      }
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const [me, feedData, tripsData, challengesData] = await Promise.all([
-          khojoApi.getMyProfile().catch(() => null),
-          khojoApi.getFeed().catch(() => null),
-          khojoApi.getTrips().catch(() => null),
-          khojoApi.getChallenges().catch(() => null)
-        ]);
-        if (!active) return;
-
-        if (me?.full_name) { showToast('Connected to PostgreSQL!');
-          setProfileData((prev) => ({
-            ...prev,
-            name: me.full_name || prev.name,
-            handle: me.username ? `@${me.username.replace(/^@/, '')}` : prev.handle,
-            bio: me.bio || prev.bio,
-            location: me.location_name || prev.location,
-            pacing: me.pacing_preference || prev.pacing,
-            interests: Array.isArray(me.interests) && me.interests.length ? me.interests : prev.interests,
-            ecoScore: me.eco_conduct_score ?? prev.ecoScore,
-            tier: me.tier_name || prev.tier,
-            email: me.email || prev.email,
-            phone: me.phone || prev.phone,
-            tripsCount: me.stats?.trips ?? prev.tripsCount,
-            squadsCount: me.stats?.squads ?? prev.squadsCount,
-            followersCount: me.stats?.followers ?? prev.followersCount
-          }));
-          if (typeof me.khojo_coins_balance === 'number') setWalletCoinsBalanceState(me.khojo_coins_balance);
-          if (Array.isArray(me.bucket_list) && me.bucket_list.length) {
-            setBucketListState(me.bucket_list.map((b) => ({ id: b.id, text: b.title, done: Boolean(b.is_done) })));
-          }
-        }
-
-        if (feedData?.posts?.length) {
-          const dbPosts = feedData.posts.map((p) => ({
-            id: p.id,
-            author: p.author_name || 'Rajesh Kumar',
-            handle: p.author_handle ? `@${p.author_handle.replace(/^@/, '')}` : '@RajeshPhotography',
-            avatar: p.author_avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
-            location: p.location_name || 'India',
-            time: 'Live PostgreSQL',
-            title: p.title,
-            caption: p.caption || '',
-            image: p.media_urls?.[0] || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80',
-            likes: p.likes_count || 0,
-            ecoTag: p.eco_tag || 'Verified Travel Story • +45 Eco Pts'
-          }));
-          setFeedPostsState((prev) => [...dbPosts, ...prev.filter((item) => !dbPosts.some((d) => d.id === item.id))]);
-        }
-
-        if (Array.isArray(tripsData) && tripsData.length) {
-          const dbTrips = tripsData.map((t) => ({
-            id: t.id,
-            status: t.status || 'Draft',
-            location: t.destination,
-            title: t.title,
-            tags: t.preferred_activities?.length ? t.preferred_activities : ['Adventure', 'Nature'],
-            dateRange: t.start_date && t.end_date ? `${String(t.start_date).slice(0, 10)} - ${String(t.end_date).slice(0, 10)}` : '13 Jul 2025 - 17 Jul 2025',
-            duration: t.duration_label || '3D/2N',
-            time: '03:00PM',
-            image: t.cover_url || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80'
-          }));
-          setMyUpcomingTripsListState((prev) => [...dbTrips, ...prev.filter((item) => !dbTrips.some((d) => d.id === item.id))]);
-        }
-
-        if (Array.isArray(challengesData) && challengesData.length) {
-          const dbCh = challengesData.map((c) => ({
-            id: c.id,
-            title: c.title,
-            cardTitle: c.title,
-            squad: c.squad_name || 'Weekend Warriors',
-            shield: c.shield_variant || 'green',
-            global: Boolean(c.is_global),
-            trending: Boolean(c.is_trending),
-            points: c.reward_points || 200,
-            goalText: c.description || 'Complete eco-verified trail milestones',
-            placesVisited: 0,
-            placesTotal: c.milestone_target || 5,
-            completionPct: 20,
-            dateRange: 'Active Now',
-            participantsCount: c.participants_count || 1,
-            progressPct: 20,
-            progressText: `${c.completed_count || 1}/12 People Completed`,
-            image: c.cover_url || 'https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=800&q=80'
-          }));
-          setEcoChallengesList((prev) => [...dbCh, ...prev.filter((item) => !dbCh.some((d) => d.id === item.id))]);
-        }
-      } catch (e) {
-        console.warn('Khojo API offline fallback:', e); showToast('API Error: ' + (e?.message || e));
-      }
-    })();
-    return () => { active = false; };
-  }, []);
-
-  // Auto-advance Splash Screen after 2.6 seconds
-  useEffect(() => {
-    if (screen !== 'splash') return;
-    const timer = setTimeout(() => {
-      setScreen('onboarding');
-    }, 2600);
-    return () => clearTimeout(timer);
-  }, [screen]);
-
   // Countdown timer on Register Step 2 (Enter OTP)
   useEffect(() => {
     if (screen !== 'register' || regStep !== 2 || regOtpSeconds <= 0) return;
@@ -1362,7 +1146,6 @@ function KhojoAppContent() {
     }, 1000);
     return () => clearInterval(interval);
   }, [screen, regStep, regOtpSeconds]);
-
   // Auto-advance Register Step 5 ("Setting up your profile") after 2.2 seconds
   useEffect(() => {
     if (screen !== 'register' || regStep !== 5) return;
@@ -1372,7 +1155,6 @@ function KhojoAppContent() {
     }, 2200);
     return () => clearTimeout(timer);
   }, [screen, regStep]);
-
   // Home & 5-Tab Bottom Navigation State
   const [activeTab, setActiveTab] = useState('home'); // 'home' | 'discover' | 'match' | 'eco' | 'trips'
   const [searchQuery, setSearchQuery] = useState('');
@@ -1381,42 +1163,66 @@ function KhojoAppContent() {
   const [selectedHotelIds, setSelectedHotelIds] = useState({});
   const [selectedLocationIds, setSelectedLocationIds] = useState({});
   const [joinedChallengeCards, setJoinedChallengeCards] = useState({});
-  const [activeStory, setActiveStory] = useState(null);
+  const [storyMode,setStoryMode]=useState(false)
+  const [userStories,setUserStories]=useState([])
+  const pickPhoto=(accept)=>{
+   const input=document.createElement('input')
+   input.type='file';input.accept='image/jpeg,image/png,image/webp,image/avif'
+   input.onchange=()=>{const file=input.files?.[0];if(!file)return;
+     const url=URL.createObjectURL(file);const probe=new Image()
+     probe.onload=()=>accept(url)
+     probe.onerror=()=>{URL.revokeObjectURL(url);showToast('Choose a valid image file')}
+     probe.src=url
+   }; input.click()
+  }
+  const [activeStory, setActiveStory] = useState<Story | null>(null);
+  const [storyLikes,setStoryLikes] = useState<Record<string,boolean>>({});
   const [selectedFeedPost, setSelectedFeedPost] = useState(null);
   const [upcomingIndex, setUpcomingIndex] = useState(0);
-  const [likedPosts, setLikedPosts] = useState({ p0: false, p1: false, p2: true });
-  const [savedPosts, setSavedPosts] = useState({ p0: false, p1: false, p2: false });
+  const [likedPosts, setLikedPosts] = useState<Record<string,boolean>>({ p0: false, p1: false, p2: true });
+  const [savedPosts, setSavedPosts] = useState<Record<string,boolean>>({ p0: false, p1: false, p2: false });
+  const [postDraft,setPostDraft]=useState(()=>emptyPost(true))
+  const [postDrafts,setPostDrafts]=useState<PostDraft[]>([])
+  useEffect(()=>{
+    function openComposer(){
+      if(location.hash!=='#create-post')return
+      setActiveStory(null);setStoryMode(false);setScreen('createPost')
+      history.replaceState(null,'',location.pathname+location.search)
+    }
+    openComposer()
+    window.addEventListener('hashchange',openComposer)
+    return ()=>window.removeEventListener('hashchange',openComposer)
+  },[])
   const [newPostTitle, setNewPostTitle] = useState('');
   const [newPostCaption, setNewPostCaption] = useState('');
   const [selectedPostCategories, setSelectedPostCategories] = useState([]);
   const [createPostPhotos, setCreatePostPhotos] = useState([
     {
       id: 'cp1',
-      url: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=400&q=80'
+      url: 'photos/photo-1524492412937-b28074a5d7da.jpg'
     },
     {
       id: 'cp2',
-      url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80'
+      url: 'photos/photo-1507525428034-b723cf961d3e.jpg'
     },
     {
       id: 'cp3',
-      url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=400&q=80'
+      url: 'photos/photo-1500382017468-9049fed747ef.jpg'
     },
     {
       id: 'cp4',
-      url: 'https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=400&q=80'
+      url: 'photos/photo-1570168007204-dfb528c6958f.jpg'
     }
   ]);
-
   // Stories Data
   const stories = [
     {
       id: 's1',
       name: 'Amit Verma',
       avatar:
-        'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80',
+        'photos/photo-1506794778202-cad84cf45f1d.jpg',
       photo:
-        'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=700&q=80',
+        'photos/photo-1506905925346-21bda4d32df4.jpg',
       location: 'Kasol, Himachal',
       caption: 'Sunrise chai at 8,500 ft before the Kheerganga ascent!'
     },
@@ -1424,9 +1230,9 @@ function KhojoAppContent() {
       id: 's2',
       name: 'Kavita Pal',
       avatar:
-        'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
+        'photos/photo-1544005313-94ddf0286df2.jpg',
       photo:
-        'https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&w=700&q=80',
+        'photos/photo-1514282401047-d79a71a590e8.jpg',
       location: 'Varkala Cliff, Kerala',
       caption: 'Golden hour waves and clean beach drive with our Khojo squad.'
     },
@@ -1434,9 +1240,9 @@ function KhojoAppContent() {
       id: 's3',
       name: 'Neha Singh',
       avatar:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+        'photos/photo-1534528741775-53994a69daeb.jpg',
       photo:
-        'https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&w=700&q=80',
+        'photos/photo-1477587458883-47145ed94245.jpg',
       location: 'Jaipur, Rajasthan',
       caption: 'Morning heritage walk through the pink alleys.'
     },
@@ -1444,14 +1250,28 @@ function KhojoAppContent() {
       id: 's4',
       name: 'Vikas Arora',
       avatar:
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+        'photos/photo-1500648767791-00dcc994a43e.jpg',
       photo:
-        'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=700&q=80',
+        'photos/photo-1501785888041-af3ef285b470.jpg',
       location: 'Pangong Tso, Ladakh',
       caption: 'Zero plastic pledge kept across our entire 6-day Leh loop!'
     }
   ];
-
+  // Only the bundled stories have stable links. Uploaded stories stay on this device.
+  useEffect(()=>{
+    function openLinkedStory(){
+      const target=stories.find(story=>location.hash==='#story/'+story.id)
+      if(target){
+        setActiveTab('home')
+        setScreen('home')
+        setActiveStory(target)
+        history.replaceState(null,'',location.pathname+location.search)
+      }
+    }
+    openLinkedStory()
+    window.addEventListener('hashchange',openLinkedStory)
+    return ()=>window.removeEventListener('hashchange',openLinkedStory)
+  },[])
   // Upcoming Trips Carousel Data
   const upcomingTrips = [
     {
@@ -1459,39 +1279,38 @@ function KhojoAppContent() {
       title: 'Manali Moments',
       subtitle: '2 Travelers - 3D/2N',
       image:
-        'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80'
+        'photos/photo-1464822759023-fed622ff2c3b.jpg'
     },
     {
       id: 'ut2',
       title: 'Spiti Valley Trail',
       subtitle: '4 Travelers - 6D/5N',
       image:
-        'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=800&q=80'
+        'photos/photo-1626621341517-bbf3d9990a23.jpg'
     },
     {
       id: 'ut3',
       title: 'Munnar Mist Camp',
       subtitle: '3 Travelers - 4D/3N',
       image:
-        'https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=800&q=80'
+        'photos/photo-1593693397690-362cb9666fc2.jpg'
     }
   ];
-
   // Home Social Feed Posts State
-  const [feedPosts, setFeedPostsState] = useState([
+  const [feedPosts, setFeedPosts] = useState<FeedPost[]>([
     {
       id: 'p0',
       author: 'Rajesh Kumar',
       handle: '@RajeshPhotography',
       avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+        'photos/photo-1507003211169-0a1dd7228f2d.jpg',
       location: 'Chennai, Tamil Nadu',
       time: 'Sept 14, 03:44PM',
       title: 'Chembarambakkam Lake',
       caption:
         'This has become my new favorite place in the world. Amazing mountain views',
       image:
-        'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80',
+        'photos/photo-1506744038136-46273834b3fb.jpg',
       likes: 248,
       ecoTag: 'Zero Plastic Trail • +40 Eco Pts'
     },
@@ -1500,19 +1319,28 @@ function KhojoAppContent() {
       author: 'Nandini Rao',
       handle: '@NandiniTrails',
       avatar:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+        'photos/photo-1534528741775-53994a69daeb.jpg',
       location: 'Nandholi Hills, Maharashtra',
       time: 'Sept 14, 03:44PM',
       title: 'Nandholi Hills',
       caption:
         'Caught the post-monsoon mist rolling over the Sahyadri ridge with our weekend trekking squad.',
       image:
-        'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80',
+        'photos/photo-1506905925346-21bda4d32df4.jpg',
       likes: 184,
       ecoTag: 'Local Homestay • +35 Eco Pts'
     }
   ]);
-
+  // Local files can be referenced by the editor, a saved draft and a post.
+  // Release a photo only after the last of those references is gone.
+  const postUrls=React.useRef(new Set<string>())
+  useEffect(()=>{
+    const urls=new Set([...postDrafts,postDraft].flatMap(d=>d.photos.map(p=>p.url))
+      .concat(feedPosts.flatMap(post=>post.photos||[])).filter(url=>url.startsWith('blob:')))
+    postUrls.current.forEach(url=>{if(!urls.has(url))URL.revokeObjectURL(url)})
+    postUrls.current=urls
+  },[postDraft,postDrafts,feedPosts])
+  useEffect(()=>()=>postUrls.current.forEach(url=>URL.revokeObjectURL(url)),[])
   // Smart Travel Matching Candidates
   const smartMatches = [
     {
@@ -1521,7 +1349,7 @@ function KhojoAppContent() {
       tripTag: 'Spiti Valley • Oct 14–20',
       compatibility: 96,
       avatar:
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
+        'photos/photo-1500648767791-00dcc994a43e.jpg'
     },
     {
       id: 'sm2',
@@ -1529,7 +1357,7 @@ function KhojoAppContent() {
       tripTag: 'Meghalaya Root Bridges • Nov',
       compatibility: 92,
       avatar:
-        'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80'
+        'photos/photo-1544005313-94ddf0286df2.jpg'
     },
     {
       id: 'sm3',
@@ -1537,10 +1365,9 @@ function KhojoAppContent() {
       tripTag: 'Zanskar Winter Trek • Jan',
       compatibility: 89,
       avatar:
-        'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80'
+        'photos/photo-1506794778202-cad84cf45f1d.jpg'
     }
   ];
-
   // Feature 2: Collaborative Trip Boards & My Trips State
   const [userVotedDest, setUserVotedDest] = useState('Ladakh');
   const [tripVotes, setTripVotes] = useState({
@@ -1566,19 +1393,19 @@ function KhojoAppContent() {
   const [ctMembersList, setCtMembersList] = useState([
     {
       id: 'ctm1',
-      name: 'Rajesh Kumar',
-      handle: '@rajadventures',
+      name: 'Priya Singh',
+      handle: '@priyawalks',
       isLeader: true,
       avatar:
-        'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1524504388940-b1c1722653e1.jpg'
     },
     {
       id: 'ctm2',
-      name: 'Rajesh Kumar',
-      handle: '@rajadventures',
+      name: 'Amit Verma',
+      handle: '@AmitP',
       isLeader: false,
       avatar:
-        'https://images.unsplash.com/photo-1525351484163-7529414342d8?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1506794778202-cad84cf45f1d.jpg'
     },
     {
       id: 'ctm3',
@@ -1586,7 +1413,7 @@ function KhojoAppContent() {
       handle: '@rajadventures',
       isLeader: false,
       avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1507003211169-0a1dd7228f2d.jpg'
     }
   ]);
   const [ctConnectedMembers, setCtConnectedMembers] = useState({});
@@ -1602,13 +1429,12 @@ function KhojoAppContent() {
   const [ctJourneyPacing, setCtJourneyPacing] = useState('Slow & Relaxed');
   const [ctBookingSubTab, setCtBookingSubTab] = useState('Accommodation'); // 'Accommodation' | 'Transport' | 'Activities'
   const [ctBookingSearch, setCtBookingSearch] = useState('');
-  const [ctSelectedBookings, setCtSelectedBookings] = useState({
+  const [ctSelectedBookings, setCtSelectedBookings] = useState<Record<string,boolean>>({
     'ind-ab123': true
   });
   const [ctFlightClass, setCtFlightClass] = useState('Business Class');
   const [ctTrainClass, setCtTrainClass] = useState('AC Tier 2');
   const [ctSlideProgress, setCtSlideProgress] = useState(0);
-
   // Screen 5O: Trip Summary & AI Route Map State ("Trip to Rishikesh")
   const [summaryViewMode, setSummaryViewMode] = useState('list'); // 'list' | 'map'
   const [summaryDayTab, setSummaryDayTab] = useState(0); // 0: 14 Sept, 1: 15 Sept, 2: 16 Sept
@@ -1618,14 +1444,12 @@ function KhojoAppContent() {
     { dayLabel: 'Tue', mapDayLabel: 'Day 3', dateLabel: '16 Sept' }
   ]);
   const [summaryTripTitle, setSummaryTripTitle] = useState('Trip to Rishikesh');
-
   // Screen 5P: Bookings Expenses Summary, Payment Sheet & Trip Created Success State
-  const [useTripCredits, setUseTripCredits] = useState(true);
+  const useTripCredits = false; // Prototype checkout never debits the real wallet.
   const [showPaymentOptionsSheet, setShowPaymentOptionsSheet] = useState(false);
   const [createdTripSuccessName, setCreatedTripSuccessName] = useState(
     'Weekend at Rishikesh'
   );
-
   // Screen 5Q: View Trip ("Unraveling Rishikesh" Detail Screen) State
   const [viewTripSubTab, setViewTripSubTab] = useState('overview'); // 'overview' | 'checklist' | 'map' | 'stays' | 'reviews'
   const [viewTripHeroIdx, setViewTripHeroIdx] = useState(0);
@@ -1635,24 +1459,24 @@ function KhojoAppContent() {
   const [viewTripStaySort, setViewTripStaySort] = useState('Newest First');
   const [viewTripSelectedStays, setViewTripSelectedStays] = useState({});
   const [viewTripReviewSort, setViewTripReviewSort] = useState('Newest First');
-  const [viewTripLikedReviews, setViewTripLikedReviews] = useState({});
+  const [viewTripLikedReviews, setViewTripLikedReviews] = useState<Record<string,boolean>>({});
   const [viewTripConnected, setViewTripConnected] = useState({});
   const [viewTripGroupmates, setViewTripGroupmates] = useState([
     {
       id: 'vtg1',
-      name: 'Rajesh Kumar',
-      handle: '@rajadventures',
+      name: 'Priya Singh',
+      handle: '@priyawalks',
       isLeader: true,
       avatar:
-        'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1524504388940-b1c1722653e1.jpg'
     },
     {
       id: 'vtg2',
-      name: 'Rajesh Kumar',
-      handle: '@rajadventures',
+      name: 'Amit Verma',
+      handle: '@AmitP',
       isLeader: false,
       avatar:
-        'https://images.unsplash.com/photo-1525351484163-7529414342d8?auto=format&fit=crop&w=500&q=80'
+        'photos/photo-1506794778202-cad84cf45f1d.jpg'
     }
   ]);
   const [viewTripBudget, setViewTripBudget] = useState({
@@ -1674,7 +1498,7 @@ function KhojoAppContent() {
       code: 'A',
       name: 'Airport',
       image:
-        'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1436491865332-7a61a109cc05.jpg',
       x: 50,
       y: 26
     },
@@ -1683,7 +1507,7 @@ function KhojoAppContent() {
       code: 'B',
       name: 'Rishikesh Guest House',
       image:
-        'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1520250497591-112f2f40a3f4.jpg',
       x: 66,
       y: 49
     },
@@ -1692,12 +1516,11 @@ function KhojoAppContent() {
       code: 'C',
       name: 'Casa Café',
       image:
-        'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1554118811-1e0d58224f24.jpg',
       x: 31,
       y: 78
     }
   ]);
-
   const [qtStartFrom, setQtStartFrom] = useState('');
   const [qtTravelTo, setQtTravelTo] = useState('');
   const [qtStartDate, setQtStartDate] = useState('');
@@ -1706,7 +1529,7 @@ function KhojoAppContent() {
   const [qtGroupSize, setQtGroupSize] = useState(2);
   const [qtGroupAny, setQtGroupAny] = useState(false);
   const [qtBudget, setQtBudget] = useState(50000);
-  const [myUpcomingTripsList, setMyUpcomingTripsListState] = useState([
+  const [myUpcomingTripsList, setMyUpcomingTripsList] = useState([
     {
       id: 'mytrip-up-1',
       status: 'Draft',
@@ -1717,7 +1540,7 @@ function KhojoAppContent() {
       duration: '3D/2N',
       time: '03:00PM',
       image:
-        'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80'
+        'photos/photo-1464822759023-fed622ff2c3b.jpg'
     },
     {
       id: 'mytrip-up-2',
@@ -1729,7 +1552,7 @@ function KhojoAppContent() {
       duration: '6D/5N',
       time: '04:15PM',
       image:
-        'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=900&q=80'
+        'photos/photo-1626621341517-bbf3d9990a23.jpg'
     },
     {
       id: 'mytrip-up-3',
@@ -1741,10 +1564,9 @@ function KhojoAppContent() {
       duration: '4D/3N',
       time: '11:30AM',
       image:
-        'https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=900&q=80'
+        'photos/photo-1593693397690-362cb9666fc2.jpg'
     }
   ]);
-
   const myPreviousTripsList = [
     {
       id: 'mytrip-prev-1',
@@ -1756,7 +1578,7 @@ function KhojoAppContent() {
       duration: '3D/2N',
       time: '03:00PM',
       image:
-        'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80'
+        'photos/photo-1507525428034-b723cf961d3e.jpg'
     },
     {
       id: 'mytrip-prev-2',
@@ -1768,7 +1590,7 @@ function KhojoAppContent() {
       duration: '3D/2N',
       time: '03:00PM',
       image:
-        'https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=900&q=80'
+        'photos/photo-1509316785289-025f5b846b35.jpg'
     },
     {
       id: 'mytrip-prev-3',
@@ -1780,10 +1602,9 @@ function KhojoAppContent() {
       duration: '3D/2N',
       time: '05:20PM',
       image:
-        'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=900&q=80'
+        'photos/photo-1544735716-392fe2489ffa.jpg'
     }
   ];
-
   // Feature 4: Verified Local Experiences State
   const [bookedExperiences, setBookedExperiences] = useState({});
   const localExperiences = [
@@ -1794,7 +1615,7 @@ function KhojoAppContent() {
       price: '₹2,400 / night',
       rating: '4.9 (84 verified)',
       image:
-        'https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=600&q=80'
+        'photos/photo-1510798831971-661eb04b3739.jpg'
     },
     {
       id: 'exp2',
@@ -1803,17 +1624,15 @@ function KhojoAppContent() {
       price: '₹1,150 / person',
       rating: '4.8 (112 verified)',
       image:
-        'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=600&q=80'
+        'photos/photo-1596040033229-a9821ebd058d.jpg'
     }
   ];
-
   // Feature 5 & 6: Travel Wallet, Eco-Challenges & Tiers State
   const [walletBalance, setWalletBalance] = useState(1450);
   const [joinedChallenges, setJoinedChallenges] = useState({ ch1: true, ch2: false });
   const [mainChallengeFilter, setMainChallengeFilter] = useState('Khojo Challenges');
   const [selectedChallengeDetail, setSelectedChallengeDetail] = useState(null);
   const [showChallengeMoreDetails, setShowChallengeMoreDetails] = useState(false);
-
   // Create Challenge Screen State
   const [newChallengeShield, setNewChallengeShield] = useState('green');
   const [newChallengeName, setNewChallengeName] = useState('');
@@ -1842,7 +1661,7 @@ function KhojoAppContent() {
       progressPct: 58,
       progressText: '7/12 People Completed',
       image:
-        'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=800&q=80'
+        'photos/photo-1579783902614-a3fb3927b6a5.jpg'
     },
     {
       id: 'eco-plastic-free',
@@ -1862,7 +1681,7 @@ function KhojoAppContent() {
       progressPct: 58,
       progressText: '7/12 People Completed',
       image:
-        'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=800&q=80'
+        'photos/photo-1532996122724-e3c354a0b15b.jpg'
     },
     {
       id: 'eco-stay-selector',
@@ -1882,7 +1701,7 @@ function KhojoAppContent() {
       progressPct: 58,
       progressText: '7/12 People Completed',
       image:
-        'https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=800&q=80'
+        'photos/photo-1510798831971-661eb04b3739.jpg'
     },
     {
       id: 'eco-travel-purpose',
@@ -1902,10 +1721,9 @@ function KhojoAppContent() {
       progressPct: 58,
       progressText: '7/12 People Completed',
       image:
-        'https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=800&q=80'
+        'photos/photo-1518199266791-5375a83190b7.jpg'
     }
   ]);
-
   // Screen 6: Profile Screen State (Rajesh Kumar)
   const [profileViewMode, setProfileViewMode] = useState('own'); // 'own' | 'visitor'
   const [isFollowingProfile, setIsFollowingProfile] = useState(true);
@@ -1913,14 +1731,12 @@ function KhojoAppContent() {
   const [selectedCityFilter, setSelectedCityFilter] = useState('All');
   const [showBadgesModal, setShowBadgesModal] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
-
   // Screen 6B-6E: Edit Profile, Settings, Account Settings, Change Password, Delete Account & Khojo Coins
   const [editFieldKey, setEditFieldKey] = useState(null); // 'fullName' | 'username' | 'bio' | 'interests' | 'email' | 'location'
   const [editFieldDraft, setEditFieldDraft] = useState('');
   const [newInterestDraft, setNewInterestDraft] = useState('');
   const [appThemeMode, setAppThemeMode] = useState('Light'); // 'Light' | 'Dark'
-  const [settingsCredits, setSettingsCredits] = useState(1500);
-  const [walletCoinsBalance, setWalletCoinsBalanceState] = useState(12500);
+  const [walletCoinsBalance, setWalletCoinsBalance] = useState(12500);
   const [selectedCoinPack, setSelectedCoinPack] = useState(5000);
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [currentPasswordInput, setCurrentPasswordInput] = useState('********');
@@ -1930,7 +1746,6 @@ function KhojoAppContent() {
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [deleteAccountPwd, setDeleteAccountPwd] = useState('********');
   const [showDeletePwd, setShowDeletePwd] = useState(false);
-
   const [profileData, setProfileData] = useState({
     name: 'Rajesh Kumar',
     editFullName: 'Not Added',
@@ -1956,112 +1771,108 @@ function KhojoAppContent() {
     ecoScore: 94,
     tier: 'Green Traveller',
     coverUrl:
-      'https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=800&q=80',
+      'photos/photo-1502920917128-1aa500764cbd.jpg',
     avatarUrl:
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80'
+      'photos/photo-1507003211169-0a1dd7228f2d.jpg'
   });
-
   const cityHighlights = [
     {
       city: 'New Delhi',
       thumb:
-        'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=200&q=80'
+        'photos/photo-1587474260584-136574528ed5.jpg'
     },
     {
       city: 'Mumbai',
       thumb:
-        'https://images.unsplash.com/photo-1567157577867-05ccb1388e66?auto=format&fit=crop&w=200&q=80'
+        'photos/photo-1567157577867-05ccb1388e66.jpg'
     },
     {
       city: 'Chennai',
       thumb:
-        'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=200&q=80'
+        'photos/photo-1582510003544-4d00b7f74220.jpg'
     },
     {
       city: 'Amritsar',
       thumb:
-        'https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=200&q=80'
+        'photos/photo-1514222134-b57cbb8ce073.jpg'
     }
   ];
-
   const profileGridPhotos = [
     {
       id: 'gp1',
       city: 'New Delhi',
       caption: 'Chandni Chowk morning bustle',
-      url: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=500&q=80'
+      url: 'photos/photo-1524492412937-b28074a5d7da.jpg'
     },
     {
       id: 'gp2',
       city: 'Chennai',
       caption: 'Coastal palms by Marina',
-      url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=500&q=80'
+      url: 'photos/photo-1507525428034-b723cf961d3e.jpg'
     },
     {
       id: 'gp3',
       city: 'Amritsar',
       caption: 'Golden sunset silhouette on the river',
-      url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=500&q=80'
+      url: 'photos/photo-1500382017468-9049fed747ef.jpg'
     },
     {
       id: 'gp4',
       city: 'Mumbai',
       caption: 'Pastel hillside homes in Mumbai',
-      url: 'https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=500&q=80'
+      url: 'photos/photo-1570168007204-dfb528c6958f.jpg'
     },
     {
       id: 'gp5',
       city: 'Chennai',
       caption: 'Fresh tender coconut break',
-      url: 'https://images.unsplash.com/photo-1526318896980-cf78c088247c?auto=format&fit=crop&w=500&q=80'
+      url: 'photos/photo-1526318896980-cf78c088247c.jpg'
     },
     {
       id: 'gp6',
       city: 'Mumbai',
       caption: 'Night lights across the bridge',
-      url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=500&q=80'
+      url: 'photos/photo-1519501025264-65ba15a82390.jpg'
     },
     {
       id: 'gp7',
       city: 'New Delhi',
       caption: 'Dusk cart silhouette',
-      url: 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=500&q=80'
+      url: 'photos/photo-1495616811223-4d98c6e9c869.jpg'
     },
     {
       id: 'gp8',
       city: 'Mumbai',
       caption: 'Symmetry looking up',
-      url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=500&q=80'
+      url: 'photos/photo-1486406146926-c627a92ad1ab.jpg'
     },
     {
       id: 'gp9',
       city: 'Chennai',
       caption: 'Golden Bay of Bengal horizon',
-      url: 'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=500&q=80'
+      url: 'photos/photo-1505118380757-91f5f5632de0.jpg'
     }
   ];
-
   // Interactive Bucket List State
-  const [bucketList, setBucketListState] = useState([
+  const [bucketList, setBucketList] = useState([
     { id: 'bl1', text: 'Visit Ladakh', done: true },
     { id: 'bl2', text: 'Try Skydiving', done: false },
     { id: 'bl3', text: 'Go Trekking', done: false }
   ]);
   const [isAddingBucket, setIsAddingBucket] = useState(false);
   const [newBucketText, setNewBucketText] = useState('');
-
   // Screen 8 & 9: Chats, Requests, Contact Selection, Message Selection & Thread State
   const [chatSearchQuery, setChatSearchQuery] = useState('');
   const [chatsViewMode, setChatsViewMode] = useState('messages'); // 'messages' | 'requests'
   const [selectedContactIds, setSelectedContactIds] = useState([]);
   const [activeChatId, setActiveChatId] = useState('c1');
-  const [chatThreads, setChatThreads] = useState([
+  const [chatThreads, setChatThreads] = useState<Chat[]>([
     {
       id: 'c1',
       name: 'Rajesh Kumar',
       handle: '@RajeshPhotography',
       avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1507003211169-0a1dd7228f2d.jpg',
       ring: false,
       lastMsg: 'Hello there',
       msgType: 'text',
@@ -2077,7 +1888,7 @@ function KhojoAppContent() {
       name: 'Sanjay Patel',
       handle: '@SanjayTrails',
       avatar:
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1500648767791-00dcc994a43e.jpg',
       ring: true,
       lastMsg: 'I think this is a better place',
       msgType: 'photo',
@@ -2093,7 +1904,7 @@ function KhojoAppContent() {
       name: 'Amit Verma',
       handle: '@AmitP',
       avatar:
-        'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1506794778202-cad84cf45f1d.jpg',
       ring: true,
       lastMsg: 'Have a look at this',
       msgType: 'text',
@@ -2109,7 +1920,7 @@ function KhojoAppContent() {
       name: 'Neha Singh',
       handle: '@NehaWanders',
       avatar:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1534528741775-53994a69daeb.jpg',
       ring: true,
       lastMsg: "Here are Saturday's pictures",
       msgType: 'photoBold',
@@ -2125,7 +1936,7 @@ function KhojoAppContent() {
       name: 'Kavita Joshi',
       handle: '@KavitaJ',
       avatar:
-        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1494790108377-be9c29b29330.jpg',
       ring: false,
       lastMsg: 'Hello',
       msgType: 'text',
@@ -2143,7 +1954,7 @@ function KhojoAppContent() {
       isSquadLogo: true,
       avatar: '',
       ring: false,
-      lastMsg: 'Priya: I this we should go here',
+      lastMsg: 'Priya: I think we should go here',
       msgType: 'plane',
       tick: null,
       time: '01/01/25',
@@ -2153,13 +1964,12 @@ function KhojoAppContent() {
       unread: null
     }
   ]);
-
   const [chatRequests, setChatRequests] = useState([
     {
       id: 'req1',
       name: 'Rajesh Kumar',
       avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1507003211169-0a1dd7228f2d.jpg',
       lastMsg: 'Hello there',
       unreadText: true,
       time: '03:00PM'
@@ -2168,14 +1978,17 @@ function KhojoAppContent() {
       id: 'req2',
       name: 'Rajesh Kumar',
       avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
+        'photos/photo-1507003211169-0a1dd7228f2d.jpg',
       lastMsg: 'Hello there',
       unreadText: false,
       time: '01/01/25'
     }
   ]);
-
-  const [threadMessages, setThreadMessages] = useState([
+  const [chatHistory,setChatHistory]=useState({})
+  const [blocked,setBlocked]=useState({})
+  const currentThread:Chat=chatThreads.find(c=>c.id===activeChatId)||chatThreads[0]||{id:'new',name:'Travel buddy',handle:'@khojo',lastMsg:'Hello!',time:'Now'}
+  const threadKey=currentThread.id
+  const exampleMessages = [
     {
       id: 'm1',
       sender: 'me',
@@ -2221,7 +2034,7 @@ function KhojoAppContent() {
       sender: 'them',
       type: 'image',
       imageUrl:
-        'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=600&q=80',
+        'photos/photo-1498050108023-c5249f4df085.jpg',
       duration: '0:32',
       time: '03:00PM'
     },
@@ -2234,7 +2047,7 @@ function KhojoAppContent() {
       tags: ['Adventure', 'Nature'],
       duration: '3D/2N',
       imageUrl:
-        'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=700&q=80',
+        'photos/photo-1464822759023-fed622ff2c3b.jpg',
       time: '03:00PM'
     },
     {
@@ -2251,15 +2064,63 @@ function KhojoAppContent() {
       text: "I'm Starving",
       time: '03:00PM'
     }
-  ]);
-
+  ]
+  const threadMessages=chatHistory[threadKey]|| (threadKey==='c1'?exampleMessages:[{id:'m4',sender:'them',type:'text',text:currentThread.lastMsg||'Hello!',time:currentThread.time}])
+  const setThreadMessages=update=>{
+    const next=update(threadMessages)
+    const last=next.at(-1)
+    setChatHistory(h=>({...h,[threadKey]:next}))
+    setChatThreads(chats=>chats.map(c=>c.id===threadKey?{...c,lastMsg:last?.text||last?.title|| (last?.imageUrl?'Photo':''), time:last?.time||'',unread:null,msgType:'text'}:c))
+  }
+  const [showThreadMenu, setShowThreadMenu] = useState(false);
+  const [chatPanel,setChatPanel]=useState<ChatPanel>('')
+  const inCall=chatPanel==='videoCall'||chatPanel==='voiceCall'
+  const changePanel=(value:ChatPanel)=>{
+    if(value&&blocked[threadKey]){showToast('Unblock this contact first');return}
+    setShowThreadMenu(false)
+    setChatPanel(value)
+  }
+  const sendChatItem=(item)=>{
+    if(blocked[threadKey]){showToast('Unblock this contact first');return}
+    const time=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})
+    setThreadMessages(prev=>[...prev,{...item,id:'sent-'+Date.now(),sender:'me',time}])
+    if(item.type==='text'){setNewMessageText('');setReplyingToMessage(null)}
+    setChatPanel('')
+  }
+  useEffect(()=>{
+    if(screen!=='chatThread'){setChatPanel('');setShowThreadMenu(false)}
+  },[screen])
+  useEffect(()=>{
+    function openChat(){
+      if(!['#chat','#chat/attachments'].includes(location.hash))return
+      setActiveChatId('c1');setActiveStory(null);setCommentPost(null);setSelectedMessageIds([])
+      setScreen('chatThread');setChatPanel(location.hash==='#chat/attachments'?'attachments':'')
+      history.replaceState(null,'',location.pathname+location.search)
+    }
+    openChat()
+    window.addEventListener('hashchange',openChat)
+    return ()=>window.removeEventListener('hashchange',openChat)
+  },[])
+  useEffect(()=>{
+    if(!chatPanel&&!showThreadMenu)return
+    const onEscape=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape')return
+      e.stopImmediatePropagation()
+      if(inCall)document.querySelector<HTMLButtonElement>('.kc-end')?.click()
+      else{setChatPanel('');setShowThreadMenu(false)}
+    }
+    window.addEventListener('keydown',onEscape,true)
+    return ()=>window.removeEventListener('keydown',onEscape,true)
+  },[chatPanel,showThreadMenu])
+  const chatScroller=React.useRef(null)
+  React.useLayoutEffect(()=>{if(screen==='chatThread'&&chatScroller.current)chatScroller.current.scrollTop=chatScroller.current.scrollHeight},[screen,threadKey,threadMessages.length,chatPanel])
+  useEffect(()=>{setNewMessageText('');setReplyingToMessage(null);setSelectedMessageIds([]);setShowThreadMenu(false)},[threadKey])
+  useEffect(()=>{if(screen==='chatThread')setChatThreads(chats=>chats.map(c=>c.id===threadKey?{...c,unread:null}:c))},[screen,threadKey])
   const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [showDeleteMsgModal, setShowDeleteMsgModal] = useState(false);
   const [replyingToMessage, setReplyingToMessage] = useState(null);
   const [newMessageText, setNewMessageText] = useState('');
-  const [showThreadMenu, setShowThreadMenu] = useState(false);
   const [expandedLongMsg, setExpandedLongMsg] = useState(false);
-
   const onboardingSlides = [
     {
       title: 'Share your trips',
@@ -2274,7 +2135,6 @@ function KhojoAppContent() {
       cta: 'Get Started'
     }
   ];
-
   const isDarkHeaderScreen =
     screen === 'splash' ||
     screen === 'welcome' ||
@@ -2304,71 +2164,325 @@ function KhojoAppContent() {
     screen === 'chats' ||
     screen === 'chatThread' ||
     screen === 'chatInfo';
+  const [plan,setPlan]=useState<typeof defaultPlan & {bookings?:Record<string,boolean>}>(defaultPlan)
+  const [gear,setGear]=useState(false)
+  const [dailyChecks,setDailyChecks]=useState({})
+  const [partial,setPartial]=useState(20000)
+  const [receipt,setReceipt]=useState(null)
+  const [draftId,setDraftId]=useState(null)
+  const [details,setDetails]=useState(null)
+  const [postComments,setPostComments]=useState(initialThreads)
+  const [commentPost,setCommentPost]=useState<CommentPost|null>(null)
+  const quickDiscussion={id:'quickPoll',title:'Where to go for next trip?',handle:profileData.handle}
+  const offerDiscussion={id:'bizOffer',title:'Summer Sky Offer!',handle:'@SkyParagliding'}
+  const tripDiscussion={id:'tripPoll',title:'Next week’s trip',handle:profileData.handle}
+  const discussion=(post:CommentPost)=>{const target=post.title?post:{...post,title:post.handle+'’s post'};return {post:target,comments:postComments[post.id]??[],open:()=>setCommentPost(target)}}
+  const [share,setShare]=useState('')
+  const [helpful,setHelpful]=useState({})
+  const [options,setOptions]=useState(null)
+  const [seen,setSeen]=useState(false)
+  const [savedOnly,setSavedOnly]=useState(false)
+  const [terms,setTerms]=useState(false)
+  const [connection,setConnection]=useState('checking')
+  const [apiIssue,setApiIssue]=useState('')
+  const [savingTrip,setSavingTrip]=useState(false)
+  const [uncertainPlan,setUncertainPlan]=useState<string|null>(null)
+  const [reload,setReload]=useState(0)
+  const writes=React.useRef(new Set<string>())
+  const connected=['online','partial'].includes(connection)
+  useEffect(()=>{
+    let active=true
+    async function refresh(){
+      let stage='API'
+      try{
+        const health=await khojoApi.health()
+        if(!active)return
+        if(health?.status!=='ok'||health?.service!=='Khojo API')throw Error('Unexpected service')
+        stage='Profile'
+        const me=await khojoApi.getMyProfile()
+        if(!active)return
+        if(!me?.full_name||!me.username||!Number.isInteger(me.khojo_coins_balance)||!Array.isArray(me.bucket_list))throw Error('Invalid profile')
+        stage='Data'
+        const [feed,trips,challenges]=await Promise.allSettled([khojoApi.getFeed(),khojoApi.getTrips(),khojoApi.getChallenges()])
+        if(!active)return
+        setProfileData(prev=>({...prev,name:me.full_name,editFullName:me.full_name,
+          handle:'@'+me.username.replace(/^@/,''),editUsername:me.username,bio:me.bio||'',editBio:me.bio||'',
+          avatarUrl:me.avatar_url||prev.avatarUrl,coverUrl:me.cover_url||prev.coverUrl,
+          location:me.location_name||'',pacing:me.pacing_preference,interests:me.interests||[],
+          ecoScore:me.eco_conduct_score,tier:me.tier_name,email:me.email||'',phone:me.phone||'',
+          emailVerified:me.email_verified,gender:me.gender||'',pronouns:me.pronouns||'',
+          tripsCount:me.stats?.trips??0,squadsCount:me.stats?.squads??0,followersCount:me.stats?.followers??0}))
+        setWalletCoinsBalance(me.khojo_coins_balance)
+        setBucketList(me.bucket_list.map(b=>({id:b.id,text:b.title,done:b.is_done})))
+        if(feed.status==='fulfilled'){
+          const posts=feed.value.posts
+          const rows=posts.map(asPost)
+          setFeedPosts(prev=>mergeRows(rows,prev))
+          setLikedPosts(prev=>({...prev,...Object.fromEntries(posts.map(p=>[p.id,p.is_liked]))}))
+          setSavedPosts(prev=>({...Object.fromEntries(posts.map(p=>[p.id,p.is_saved])),...prev}))
+        }
+        if(trips.status==='fulfilled'){
+          const rows=trips.value.map(asTrip).map(t=>{
+            const count=Math.min(366,Math.max(1,parseInt(t.duration,10)||3))
+            return {...t,start:t.startRaw||defaultPlan.start,days:makeDays(t.startRaw||defaultPlan.start,count)}
+          })
+          setMyUpcomingIndex(0)
+          setMyUpcomingTripsList(prev=>mergeRows(rows,prev))
+        }
+        if(challenges.status==='fulfilled'){
+          const rows=challenges.value.map(asChallenge)
+          setEcoChallengesList(prev=>mergeRows(rows,prev))
+        }
+        setApiIssue(trips.status==='rejected'?'Could not load your trips. Check the API before saving.':'')
+        setConnection([feed,trips,challenges].every(x=>x.status==='fulfilled')?'online':'partial')
+      }catch(e){
+        if(!active)return
+        const code=/^HTTP [0-9]{3}$/.test(e?.message)?' ('+e.message+')':''
+        const auth=e?.message==='HTTP 401'
+        setApiIssue(auth?'Session expired. Check your sign-in.':stage==='API'?
+          'Cannot reach Khojo API. Check the PC server on port 5000.'+code:
+          stage==='Profile'?'API reached. Check /api/users/me and PostgreSQL.'+code:
+          'The API returned incomplete data. Check the backend logs.')
+        setConnection(auth?'unauthorized':'offline')
+      }
+    }
+    refresh()
+    return ()=>{active=false}
+  },[reload])
 
-  return (
-    <div className="fixed inset-0 bg-[#F6F6F8] overflow-hidden flex flex-col font-sans select-none">
-      {/* Top Interactive Prototype Control Bar (iOS/Android Switcher + Single-Line Scrollable Flow Pills) */}
-      <div className="hidden">
-        {/* OS Frame Switcher */}
-        <div className="flex items-center gap-1 bg-[#F6F6F8] p-1 rounded-xl shrink-0">
-          <button
-            onClick={() => setDeviceOS('ios')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${
-              deviceOS === 'ios'
-                ? 'bg-[#3B126E] text-white shadow-sm'
-                : 'text-[#555761] hover:text-[#141318]'
-            }`}
-          >
-            <Smartphone className="w-3 h-3" />
-            <span>iOS</span>
-          </button>
-          <button
-            onClick={() => setDeviceOS('android')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-all ${
-              deviceOS === 'android'
-                ? 'bg-[#3B126E] text-white shadow-sm'
-                : 'text-[#555761] hover:text-[#141318]'
-            }`}
-          >
-            <Smartphone className="w-3 h-3" />
-            <span>Android</span>
-          </button>
-        </div>
+  function reconnect(switchRoute=false){
+    if(writes.current.size||connection==='checking')return
+    if(switchRoute)toggleAdb()
+    setApiIssue('')
+    setConnection('checking')
+    setReload(n=>n+1)
+  }
+  const connectionPanel=(checkout=false)=>{
+    const uncertain=checkout&&uncertainPlan===plan.id
+    const checking=connection==='checking'
+    const mode=Capacitor.getPlatform()==='android'?(useAdb()?'ADB':'Emulator'):''
+    if(checkout&&connected&&!apiIssue&&!uncertain&&!savingTrip)return null
+    return <div data-khojo-link={connection} className={checkout?'rounded-xl bg-orange-50 p-3 text-left text-xs text-amber-950':'px-4 text-xs text-gray-700'}>
+      <div className="flex items-center gap-2">
+        <strong role="status" style={{color:connected&&!apiIssue&&!uncertain?'#176442':'#783d16'}}>
+          {savingTrip?'Saving trip…':checking?'Checking connection…':uncertain?'Check My trips before trying again':apiIssue||
+            (connection==='online'?'API connected · Includes samples':'Some data needs a refresh')}
+        </strong>
+        {!checking&&!savingTrip&&<button type="button" className="ml-auto py-2 font-bold text-purple-900" onClick={()=>reconnect()}>
+          {connected&&!apiIssue?'Refresh':'Reconnect'}</button>}
+      </div>
+      {uncertain&&<p>The server may already have saved this trip. No automatic retry was sent.</p>}
+      {mode&&!checking&&!savingTrip&&<div className="flex justify-between items-center text-[11px]">
+        <span>{mode} connection</span>
+        <button className="text-purple-900 font-semibold py-1" type="button" onClick={()=>reconnect(true)}>
+         {useAdb()?'Use emulator':'Use ADB tunnel'}</button>
+      </div>}
+    </div>
+  }
 
-        {/* Quick-Jump Flow Pills (Primary Actions First so Always Visible in Preview) */}
-        <div className="flex items-center gap-1 overflow-x-auto py-0.5 scrollbar-none">
-          {[
-            { id: 'home', label: '5. Home' },
-            { id: 'createPost', label: '5b. Create Post' },
-            { id: 'profile', label: '6. Profile' },
-            { id: 'notifications', label: '7. Notifications' },
-            { id: 'chats', label: '8. Chats' },
-            { id: 'splash', label: '1. Splash' },
-            { id: 'onboarding', label: '2. Onboarding' },
-            { id: 'welcome', label: '3. Welcome' },
-            { id: 'register', label: '3b. Register' },
-            { id: 'signin', label: '4. Sign In' },
-            { id: 'businessProfile', label: '5c. Local Business' },
-            { id: 'search', label: '5d. Search' },
-            { id: 'squads', label: '5e. Squads' },
-            { id: 'createSquad', label: '5f. Create Squad' },
-            { id: 'weekendWarriors', label: '5g. Weekend Warriors' },
-            { id: 'himalayanNomads', label: '5h. Himalayan Nomads' },
-            { id: 'challengesTab', label: '5i. Challenges' },
-            { id: 'createChallenge', label: '5j. Create Challenge' },
-            { id: 'loveExplorer', label: '5k. Love Explorer' },
-            { id: 'myTripsTab', label: '5l. My Trips' },
-            { id: 'quickTrip', label: '5m. Quick Trip' },
-            { id: 'customTrip', label: '5n. Custom Trip' },
-            { id: 'tripSummary', label: '5o. Trip Summary' },
-            { id: 'tripBookingsCheckout', label: '5p. Bookings & Pay' },
-            { id: 'viewTrip', label: '5q. View Trip' },
-            { id: 'editProfile', label: '6b. Edit & Settings' },
-            { id: 'chatThread', label: '9. Chat Thread' }
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => {
+  // Server writes are initiated only by user events, never by React state setters.
+  async function write(key,action){
+    if(!connected){
+      showToast(connection==='checking'?'Checking the API. Wait a moment.':apiIssue||'Connect to the API before saving.')
+      return null
+    }
+    if(writes.current.has(key))return null
+    writes.current.add(key)
+    try{return await action()}
+    catch(e){
+      if(e?.message==='PHOTO_LIMIT'){showToast('Choose fewer photos and try again');return null}
+      const auth=e?.message==='HTTP 401'
+      const rejected=/^HTTP 4[0-9]{2}$/.test(e?.message)
+      if(key==='trip'&&!rejected&&screen==='tripBookingsCheckout')setUncertainPlan(plan.id)
+      const message=auth?'Session expired. Check your sign-in.':rejected?
+        'The API rejected this change ('+e.message+'). Check the backend.':'Save unconfirmed. Refresh and check your records.'
+      showToast(message)
+      setApiIssue(message)
+      setConnection(auth?'unauthorized':'offline')
+      return null
+    }finally{writes.current.delete(key)}
+  }
+  async function like(post){
+    if(!remote(post.id)){
+      setLikedPosts(prev=>({...prev,[post.id]:!prev[post.id]}))
+      return
+    }
+    const result=await write('like-'+post.id,()=>khojoApi.toggleLikePost(post.id))
+    if(!result)return
+    setLikedPosts(prev=>({...prev,[post.id]:result.liked}))
+    setFeedPosts(prev=>prev.map(p=>p.id===post.id?{...p,likes:result.likes_count-Number(result.liked)}:p))
+  }
+  async function saveTrip(t){
+    const saved=await write('trip',()=>persistTrip(t))
+    if(!saved)return null
+    if(!remote(t.id))setProfileData(prev=>({...prev,tripsCount:prev.tripsCount+1}))
+    return {...t,id:saved.id}
+  }
+  const range=summaryDays[0].dateLabel+(summaryDays.length>1?' – '+summaryDays.at(-1).dateLabel:'')
+  const duration=summaryDays.length+'D/'+(summaryDays.length-1)+'N'
+  const costs=plan.bookings?[
+    ['bk-rgh',plan.city+' Guest House',8500],['bk-harbor','Riverside Villa Stay',8500],
+    ['ind-ab123','Flight · '+ctFlightClass,8500],['vb-204','Train · '+ctTrainClass,6500],['bk-dudhsagar','Waterfall visit',500]
+  ].filter(([id])=>plan.bookings[id]):null
+  const tripPills=costs?[costs.length+' selected',plan.tags[0]||'Travel']:['2 Hotels','2 Transfers','1 Activity']
+  const tripMeta=[duration,plan.people,range].join(' • ')
+  const tripCity=details?.city||'Rishikesh'
+  const [extras,setExtras]=useState({})
+  const toggleExtra=name=>{
+    const current=extras[tripCity]||[]
+    setExtras(prev=>({...prev,[tripCity]:current.includes(name)?current.filter(x=>x!==name):[...current,name]}))
+    showToast(current.includes(name)?'Removed from itinerary':'Added to your itinerary')
+  }
+
+  const baseChecks=summaryDayTab?['Pack water','Check the route','Charge phone'].map((text,i)=>({text,id:i,checked:false})):summaryChecklist
+  const currentChecks=dailyChecks[summaryDayTab]||baseChecks
+  const changeChecks=fn=>setDailyChecks(p=>({...p,[summaryDayTab]:fn(currentChecks)}))
+  const extendTrip=()=>{
+   const days=makeDays(plan.start,summaryDays.length+1)
+   setSummaryDays(days);setSummaryDayTab(days.length-1)
+   showToast('Added '+days.at(-1).dateLabel+' to itinerary')
+   requestAnimationFrame(()=>document.querySelector('.days-row [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'}))
+  }
+  const savePlan=async(mode,status)=>{
+   const quick=mode==='quick'
+   const location=(quick?qtTravelTo:ctTravelTo).trim()||defaultPlan.location
+   const city=location.split(',')[0].trim()||'Rishikesh'
+   const title=(!quick&&ctTripName.trim())||'Trip to '+city
+   const from=(quick?qtStartFrom:ctStartFrom).trim()||'Delhi'
+   const startRaw=quick?qtStartDate:ctStartDate
+   const end=quick?qtEndDate:ctEndDate
+   const start=startRaw||end||defaultPlan.start
+   const count=end?1+Math.round((Date.parse(end)-Date.parse(start))/86400000):3
+   if(!Number.isFinite(count)||count<1||count>366){showToast('Choose a valid date range of up to one year');return}
+   const days=makeDays(start,count)
+   const size=quick?qtGroupSize:ctGroupSize, any=quick?qtGroupAny:ctGroupAny
+   const next={id:draftId||'plan-'+Date.now(),mode,bookings:quick?null:ctSelectedBookings,city,title,location,from,start,startRaw,end,any,size,
+    allocation:quick?undefined:ctBudgetAlloc,pacing:quick?undefined:ctJourneyPacing,
+    people:any?'Open group':size+(size===1?' Traveler':' Travelers'),budget:quick?qtBudget:ctBudget,
+    tags:!quick&&ctSelectedThemes.length?ctSelectedThemes.slice(0,3):['Adventure','Nature'],
+    privacy:quick?qtGroupStatus:ctGroupStatus,days,dateRange:days[0].dateLabel+' – '+days.at(-1).dateLabel,
+    image:city==='Rishikesh'?defaultPlan.image:'photos/photo-1464822759023-fed622ff2c3b.jpg',duration:count+'D/'+(count-1)+'N',time:'Now',status}
+   if(status==='Draft'){
+     const saved=await saveTrip(next)
+     if(!saved)return
+     setMyUpcomingTripsList(prev=>[saved,...prev.filter(t=>t.id!==saved.id&&t.id!==next.id)]);setMyUpcomingIndex(0)
+     setDraftId(null);setActiveTab('trips');setScreen('home');showToast('Draft saved in My trips');return
+   }
+   setPlan(next);setSummaryDays(days);setSummaryTripTitle(title);setSummaryViewMode('list');setSummaryDayTab(0)
+   setDailyChecks({});setGear(false);setReceipt(null);setScreen('tripSummary')
+  }
+  const openTrip=t=>{
+    if(t.status==='Draft'){
+     setDraftId(t.id)
+     if(t.mode==='custom'){
+      setCtSelectedBookings(t.bookings||{})
+      if(t.allocation)setCtBudgetAlloc(prev=>({...prev,...t.allocation}))
+      if(t.pacing)setCtJourneyPacing(t.pacing)
+      setCtStartFrom(t.from);setCtTravelTo(t.location);setCtStartDate(t.startRaw);setCtEndDate(t.end);setCtGroupSize(t.size);setCtGroupAny(t.any);setCtGroupStatus(t.privacy);setCtTripName(t.title);setCtSelectedThemes(t.tags);setCtBudget(t.budget);setCustomTripStep(1);setScreen('customTrip')
+     }else{
+      setQtStartFrom(t.from||'');setQtTravelTo(t.location);setQtStartDate(t.startRaw||'');setQtEndDate(t.end||'');setQtGroupSize(t.size||2);setQtGroupAny(!!t.any);setQtGroupStatus(t.privacy||'Public');setQtBudget(t.budget||50000);setScreen('quickTrip')
+     }
+    }else{
+     setDetails({...t,city:t.city||t.location.split(',')[0]});setViewTripHeroIdx(0);setViewTripSubTab('overview');setScreen('viewTrip')
+    }
+  }
+  const startThread=(name,handle,avatar)=>{
+    const found=chatThreads.find(c=>c.handle===handle||c.name===name)
+    const id=found?.id||'thread-'+Date.now()
+    if(!found)setChatThreads(prev=>[{name,handle,id,avatar,time:'Now',lastMsg:'Hi! How can I help?'},...prev])
+    setActiveChatId(id);setScreen('chatThread')
+  }
+  // Write the preview and history together, including new conversations with story authors.
+  function deliverStory(story:Story, targets:Chat[], reply?:string){
+    const now=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})
+    const text=reply || (story.name==='You'?'Shared your story':'Shared '+story.name+'’s story')
+    const msg={id:'story-'+Date.now(),story,text,sender:'me',type:'text',time:now}
+    setChatHistory(prev=>{
+      const next={...prev}
+      for(const chat of targets){
+        const previous=prev[chat.id] ?? (chat.id==='c1'?exampleMessages:chat.lastMsg?
+          [{id:'m4',type:'text',sender:'them',text:chat.lastMsg,time:chat.time}]:[])
+        next[chat.id]=[...previous,msg]
+      }
+      return next
+    })
+    setChatThreads(prev=>[
+      ...targets.map(chat=>({...chat,lastMsg:text,time:now,msgType:'text',unread:null,tick:'grayDouble'})),
+      ...prev.filter(c=>!targets.some(t=>t.id===c.id))
+    ])
+    showToast(reply?'Reply sent to '+story.name:targets.length===1?'Shared with '+targets[0].name:'Shared with '+targets.length+' chats')
+  }
+  function replyToStory(story:Story,text:string){
+    const author=chatThreads.find(c=>c.name===story.name) || {
+      id:'author-'+story.id,name:story.name,avatar:story.avatar,handle:'@'+story.name.replace(/\s/g,''),
+      lastMsg:'',time:''
+    }
+    if(blocked[author.id]){showToast('Unblock this contact to reply');return false}
+    deliverStory(story,[author],text)
+    return true
+  }
+  const forward=(chat,msg)=>{
+   if(blocked[chat.id]){showToast('Unblock this contact first');return}
+   const now=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})
+   const msgs=chatHistory[chat.id]||(chat.id==='c1'?exampleMessages:[{id:'m4',type:'text',sender:'them',text:chat.lastMsg,time:chat.time}])
+   setChatHistory(prev=>({...prev,[chat.id]:[...msgs,{id:'share-'+Date.now(),text:msg,sender:'me',type:'text',time:now}]}))
+   setChatThreads(prev=>prev.map(c=>c.id===chat.id?{...c,lastMsg:msg,time:now,msgType:'text'}:c))
+   setShare('');showToast('Shared with '+chat.name)
+  }
+  useEffect(()=>{if(screen!=='home')setCommentPost(null);setShare('');setOptions(null);setLightboxPhoto(null);if(screen==='notifications')setSeen(true)},[screen])
+  // A shareable preview link shows the banner without opening the store.
+  useEffect(()=>{
+    function previewStore(){
+      if(location.hash!=='#store')return
+      setActiveStory(null);setSelectedFeedPost(null);setCommentPost(null)
+      setActiveTab('home');setScreen('home')
+      history.replaceState(null,'',location.pathname+location.search)
+      requestAnimationFrame(()=>document.querySelector('.store-banner')?.scrollIntoView({block:'center'}))
+    }
+    previewStore()
+    window.addEventListener('hashchange',previewStore)
+    return ()=>window.removeEventListener('hashchange',previewStore)
+  },[])
+  // Direct links to the built-in Home discussions use the same panel as the feed.
+  useEffect(()=>{
+    function openDiscussion(){
+      const post=feedPosts.find(p=>location.hash==='#comments/'+p.id)
+      if(!post)return
+      setActiveStory(null)
+      setSavedOnly(false)
+      setActiveTab('home')
+      setScreen('home')
+      setCommentPost(post)
+      history.replaceState(null,'',location.pathname+location.search)
+      requestAnimationFrame(()=>document.querySelector('[data-feed-post="'+post.id+'"]')?.scrollIntoView({block:'start'}))
+    }
+    openDiscussion()
+    window.addEventListener('hashchange',openDiscussion)
+    return ()=>window.removeEventListener('hashchange',openDiscussion)
+  },[feedPosts])
+    const active= screen==='home'?({home:'home',discover:'search',match:'squads',eco:'challengesTab',trips:'myTripsTab'}[activeTab]):
+   screen==='squadProfile'?(activeSquadProfileId==='weekend-warriors'?'weekendWarriors':activeSquadProfileId==='himalayan-nomads'?'himalayanNomads':'squads'):
+   screen==='challengeDetail'?'loveExplorer':screen
+  const jump=(item)=>{
+    setChatPanel('')
+    setTerms(false);setShare('');setOptions(null);setCommentPost(null);setSavedOnly(false);setDraftId(null)
+    if(item.id==='viewTrip')setDetails(null)
+    if(item.id==='createSquad'){setNewSquadName('');setNewSquadDescription('');setNewSquadBannerUploaded('');setNewSquadAvatarUploaded('');setNewSquadTags([]);setNewSquadPrivacy('Open To All')}
+    setActiveStory(null);setSelectedFeedPost(null);setLightboxPhoto(null);setShowBadgesModal(false);
+    setShowCreateTripModal(false);setShowDeleteAccountModal(false);setShowChangePasswordModal(false)
+    setShowThreadMenu(false);setShowDeleteMsgModal(false);setSelectedMessageIds([]);setToastMsg('')
+    setShowQuickTripExitModal(false);setShowPaymentOptionsSheet(false);setEditFieldKey(null)
+    setSelectedBuddyProfile(null);setProfileViewMode('own');setProfileSubTab('overview')
+    if(item.id==='signin'){setIsRegisterMode(false);setOtpMode(false)}
+    if(item.id==='search')setSearchQuery('')
+    if(item.id==='businessProfile')setBusinessSubTab('activities')
+    if(item.id==='createPost')setStoryMode(false)
+    if(item.id==='chats')setChatSearchQuery('')
+    if(item.id==='splash')setOnboardingStep(0)
+    if(item.id==='loveExplorer'){
+      setSelectedChallengeDetail(ecoChallengesList.find(c=>c.title.includes('Love Explorer'))||ecoChallengesList[0])
+      setShowChallengeMoreDetails(false);setScreen('challengeDetail');return
+    }
                 if (item.id === 'onboarding') setOnboardingStep(0);
                 if (item.id === 'register') {
                   setRegStep(1);
@@ -2454,49 +2568,11 @@ function KhojoAppContent() {
                   setShowDeleteMsgModal(false);
                 }
                 setScreen(item.id);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
-                (item.id === 'search' && screen === 'home' && activeTab === 'discover') ||
-                (item.id === 'squads' && screen === 'home' && activeTab === 'match') ||
-                (item.id === 'challengesTab' && screen === 'home' && activeTab === 'eco') ||
-                (item.id === 'loveExplorer' && screen === 'challengeDetail') ||
-                (item.id === 'myTripsTab' && screen === 'home' && activeTab === 'trips') ||
-                (item.id === 'weekendWarriors' &&
-                  screen === 'squadProfile' &&
-                  activeSquadProfileId === 'weekend-warriors') ||
-                (item.id === 'himalayanNomads' &&
-                  screen === 'squadProfile' &&
-                  activeSquadProfileId === 'himalayan-nomads') ||
-                (item.id === 'home' &&
-                  screen === 'home' &&
-                  activeTab !== 'discover' &&
-                  activeTab !== 'match' &&
-                  activeTab !== 'eco' &&
-                  activeTab !== 'trips') ||
-                (item.id !== 'search' &&
-                  item.id !== 'squads' &&
-                  item.id !== 'challengesTab' &&
-                  item.id !== 'loveExplorer' &&
-                  item.id !== 'myTripsTab' &&
-                  item.id !== 'weekendWarriors' &&
-                  item.id !== 'himalayanNomads' &&
-                  item.id !== 'home' &&
-                  screen === item.id)
-                  ? 'bg-[#F58220] text-white shadow-sm'
-                  : 'bg-[#F6F6F8] text-[#555761] hover:bg-orange-50 hover:text-[#EA5B0C]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Realistic Mobile Device Frame (Viewport-Aware Height so Top & Bottom Controls Always Fit) */}
-      <div className="w-full h-full flex flex-col">
-        <div
-          className={`relative w-full h-full bg-[#F6F6F8] flex flex-col ${
-            deviceOS === 'ios' ? 'rounded-none' : 'rounded-none'
+  }
+  return (
+    <AppFrame active={active} deviceOS={deviceOS} setDeviceOS={setDeviceOS} jump={jump} restart={restart}>
+        <div className={`device transition-all duration-300 ${
+            deviceOS === 'ios' ? 'rounded-[50px]' : 'rounded-[34px]'
           }`}
         >
           {/* Hardware Side Buttons */}
@@ -2504,21 +2580,33 @@ function KhojoAppContent() {
           <div className="absolute -left-[3px] top-40 w-[3px] h-14 bg-[#2A2833] rounded-l" />
           <div className="absolute -left-[3px] top-56 w-[3px] h-14 bg-[#2A2833] rounded-l" />
           <div className="absolute -right-[3px] top-44 w-[3px] h-20 bg-[#2A2833] rounded-r" />
-
           {/* Inner Screen Viewport */}
           <div
-            className={`relative w-full h-full bg-[#F6F6F8] overflow-hidden flex flex-col ${
-              deviceOS === 'ios' ? 'rounded-none' : 'rounded-none'
+            key={screen}
+            data-view={screen}
+            data-platform={deviceOS}
+            onWheel={e=>{
+              if(e.deltaX||Math.abs(e.deltaY)<2)return
+              let el=e.target as HTMLElement
+              while(el && el!==e.currentTarget){
+                if(el.classList?.contains('overflow-x-auto')&&el.scrollWidth>el.clientWidth+1){
+                 const pos=el.scrollLeft;el.scrollLeft+=e.deltaY
+                 if(pos!==el.scrollLeft)return
+                }
+                el=el.parentElement
+              }
+            }}
+            className={`viewport relative w-full h-full bg-[#F6F6F8] overflow-hidden flex flex-col ${
+              deviceOS === 'ios' ? 'rounded-[42px]' : 'rounded-[26px]'
             }`}
           >
             {/* OS Top Status Bar & Camera Cutout */}
             <div
-              className={`relative z-40 h-7 shrink-0 opacity-0 pointer-events-none overflow-hidden flex items-center justify-between px-6 ${
+              className={`statusbar relative z-40 flex items-center justify-between px-6 pt-2.5 pb-1.5 text-[11px] font-semibold tracking-tight transition-colors ${
                 isDarkHeaderScreen ? 'text-white' : 'text-[#18171C]'
               }`}
             >
               <span>9:41</span>
-
               {/* Dynamic Island (iOS) or Punch-Hole Camera (Android) */}
               {deviceOS === 'ios' ? (
                 <div className="w-24 h-6 bg-black rounded-full flex items-center justify-end pr-2 shadow-inner">
@@ -2527,7 +2615,6 @@ function KhojoAppContent() {
               ) : (
                 <div className="w-3.5 h-3.5 bg-black rounded-full border border-neutral-700" />
               )}
-
               {/* Signal, Wi-Fi & Battery Indicators */}
               <div className="flex items-center gap-1.5">
                 <div className="flex items-end gap-[1.5px] h-2.5">
@@ -2536,55 +2623,41 @@ function KhojoAppContent() {
                   <span className="w-[2px] h-2 bg-current rounded-full" />
                   <span className="w-[2px] h-2.5 bg-current rounded-full" />
                 </div>
+                <Wifi size={15} strokeWidth={2.65}/>
                 <div className="w-5 h-2.5 rounded-[3px] border border-current p-[1px] flex items-center">
                   <div className="w-full h-full bg-current rounded-[1px]" />
                 </div>
               </div>
             </div>
-
             {/* Floating Toast Feedback Pill */}
             {toastMsg && (
-              <div className="absolute top-12 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-[#141318]/90 text-white text-[11px] font-semibold shadow-lg whitespace-nowrap">
+              <div role="status" className="app-toast absolute top-12 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-[#141318]/90 text-white text-[11px] font-semibold shadow-lg whitespace-nowrap">
                 {toastMsg}
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 1: SPLASH SCREEN
             ============================================================ */}
             {screen === 'splash' && (
-              <div
-                onClick={() => setScreen('onboarding')}
-                className="relative flex-1 flex flex-col items-center justify-center px-6 text-center text-white cursor-pointer -mt-10 overflow-hidden"
-              >
-                <img
-                  src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80"
-                  alt="Khojo Mountain Lake"
-                  className="absolute inset-0 w-full h-full object-cover scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-b from-slate-900/55 via-slate-900/45 to-black/80" />
-
-                <div className="relative z-10 flex flex-col items-center -mt-12">
-                  <KhojoLogoMark className="w-16 h-16 mb-2.5" />
-                  <span className="text-[22px] font-extrabold tracking-tight text-white">
-                    Khojo
-                  </span>
-                  <h1 className="mt-8 text-[24px] font-bold leading-[1.24] tracking-tight text-white max-w-[290px]">
-                    Where every trip becomes a social story
-                  </h1>
+              <section className="splash">
+                <img src="photos/summit.webp" alt="Backpacker looking out over the Himalayas at sunrise" />
+                <Logo/>
+                <div className="splash-content">
+                  <h1>Where every trip<br/>becomes a social story</h1>
+                  <button className="start-btn" onClick={()=>jump({id:'onboarding'})}>Get started</button>
+                  <button className="guest-btn" onClick={()=>jump({id:'home'})}>Explore as guest</button>
                 </div>
-
-                <span className="absolute bottom-8 z-10 text-[11px] text-white/70">
-                  Tap anywhere to continue
-                </span>
-              </div>
+              </section>
             )}
-
             {/* ============================================================
                 SCREEN 2: 3-STEP ONBOARDING CAROUSEL
             ============================================================ */}
             {screen === 'onboarding' && (
-              <div className="flex-1 flex flex-col justify-between bg-[#F6F6F8] px-6 pt-3 pb-7">
+              <div className="flex-1 overflow-y-auto scrollbar-none flex flex-col justify-between bg-[#F6F6F8] px-6 pt-3 pb-7">
+                <div className="flex items-center justify-between text-sm font-bold text-purple-900 relative z-10">
+                  <button aria-label="Back" onClick={()=>onboardingStep?setOnboardingStep(onboardingStep-1):setScreen('splash')}><ChevronLeft/></button>
+                  <button onClick={()=>setScreen('welcome')}>Skip</button>
+                </div>
                 {/* Decorative Top-Left Orange Arc on Slide 2 */}
                 {onboardingStep === 1 && (
                   <div className="absolute -top-6 -left-6 w-20 h-20 rounded-full border-[6px] border-[#F27D24] pointer-events-none" />
@@ -2593,11 +2666,9 @@ function KhojoAppContent() {
                 {onboardingStep === 2 && (
                   <div className="absolute bottom-28 -left-9 w-20 h-20 rounded-full border-[6px] border-[#F27D24] pointer-events-none" />
                 )}
-
                 <div className="flex-1 flex items-center justify-center">
                   <OnboardingIllustration step={onboardingStep} />
                 </div>
-
                 <div className="flex flex-col items-center text-center">
                   {/* Pagination Dots */}
                   <div className="flex items-center gap-2 mb-5">
@@ -2614,12 +2685,10 @@ function KhojoAppContent() {
                       />
                     ))}
                   </div>
-
                   {/* Slide Title */}
                   <h2 className="text-[24px] font-extrabold text-[#141318] leading-tight whitespace-pre-line mb-6">
                     {onboardingSlides[onboardingStep].title}
                   </h2>
-
                   {/* Primary Saffron Gradient CTA */}
                   <button
                     onClick={() => {
@@ -2639,33 +2708,24 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 3: AUTH WELCOME BOTTOM SHEET
             ============================================================ */}
             {screen === 'welcome' && (
-              <div className="relative flex-1 flex flex-col justify-between -mt-10 overflow-hidden">
+              <div className="welcome-sheet relative flex-1 flex flex-col justify-between -mt-10 overflow-hidden">
                 <img
-                  src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80"
+                  src="photos/photo-1506744038136-46273834b3fb.jpg"
                   alt="Scenic Fjord"
                   className="absolute inset-0 w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-slate-900/45 via-transparent to-black/75" />
-
                 {/* Top Brand Mark */}
-                <div className="relative z-10 flex flex-col items-center pt-16">
-                  <KhojoLogoMark className="w-16 h-16 mb-2" />
-                  <span className="text-[22px] font-extrabold text-white tracking-tight">
-                    Khojo
-                  </span>
-                </div>
-
+                  <div className="relative z-10 pt-16 mx-auto text-white"><Logo/></div>
                 {/* Bottom Tagline + White Auth Sheet */}
                 <div className="relative z-10 flex flex-col">
                   <h1 className="px-6 mb-5 text-center text-[23px] font-bold text-white leading-snug drop-shadow">
                     Where every trip becomes a social story
                   </h1>
-
                   <div className="bg-white rounded-t-[28px] px-6 pt-6 pb-6 shadow-2xl">
                     <button
                       onClick={() => {
@@ -2680,7 +2740,6 @@ function KhojoAppContent() {
                     >
                       Sign In
                     </button>
-
                     <p className="text-center text-[12.5px] font-medium text-[#141318] mt-3.5 pb-4 border-b border-gray-200">
                       Don&apos;t have an account?{' '}
                       <button
@@ -2693,11 +2752,9 @@ function KhojoAppContent() {
                         Register
                       </button>
                     </p>
-
                     <p className="text-center text-[12px] text-[#6E717A] mt-3.5 mb-3">
                       Sign In using
                     </p>
-
                     <div className="flex items-center justify-center gap-5 mb-4">
                       <button
                         onClick={() => setScreen('home')}
@@ -2714,16 +2771,14 @@ function KhojoAppContent() {
                         <GoogleLogo />
                       </button>
                     </div>
-
                     <p className="text-center text-[9.5px] text-gray-400">
                       By Creating an Account you agree to the{' '}
-                      <span className="underline">Terms &amp; Conditions</span>
+                      <span className="underline cursor-pointer" onClick={()=>setTerms(true)}>Terms &amp; Conditions</span>
                     </p>
                   </div>
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 3B: 9-STEP REGISTER ACCOUNT & PROFILE SETUP FLOW
             ============================================================ */}
@@ -2733,19 +2788,17 @@ function KhojoAppContent() {
                 {(regStep === 1 || regStep === 2) && (
                   <div className="relative flex-1 flex flex-col items-center justify-center px-4 overflow-hidden">
                     <img
-                      src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80"
+                      src="photos/photo-1506744038136-46273834b3fb.jpg"
                       alt="Scenic Fjord"
                       className="absolute inset-0 w-full h-full object-cover scale-105"
                     />
                     <div className="absolute inset-0 bg-black/45" />
-
-                    {/* STEP 1: Lets Get Started (+91 Mobile Number) */}
+                    {/* STEP 1: Let’s get started (+91 Mobile Number) */}
                     {regStep === 1 && (
-                      <div className="relative z-10 w-full bg-white rounded-none px-5 pt-7 pb-6 shadow-2xl">
+                      <div className="relative z-10 w-full bg-white rounded-[26px] px-5 pt-7 pb-6 shadow-2xl">
                         <h2 className="text-[19px] font-extrabold text-[#141318] mb-5">
-                          Lets Get Started
+                          Let’s get started
                         </h2>
-
                         <div className="flex items-center border border-gray-200 rounded-xl px-3 h-12 focus-within:border-[#F58220]">
                           <select
                             value={regCountryCode}
@@ -2766,11 +2819,10 @@ function KhojoAppContent() {
                             onChange={(e) =>
                               setRegPhone(e.target.value.replace(/[^0-9]/g, ''))
                             }
-                            placeholder="Enter mobile number"
+                            placeholder="Demo mobile number"
                             className="flex-1 bg-transparent text-[13.5px] text-[#141318] placeholder-gray-400 focus:outline-none"
                           />
                         </div>
-
                         <div className="mt-24 flex items-center gap-2.5">
                           <button
                             type="button"
@@ -2797,10 +2849,9 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     )}
-
                     {/* STEP 2: Enter OTP (4 Boxes + 02:47 Countdown Timer) */}
                     {regStep === 2 && (
-                      <div className="relative z-10 w-full bg-white rounded-none px-5 pt-7 pb-6 shadow-2xl">
+                      <div className="relative z-10 w-full bg-white rounded-[26px] px-5 pt-7 pb-6 shadow-2xl">
                         <h2 className="text-[19px] font-extrabold text-[#141318]">
                           Enter OTP
                         </h2>
@@ -2813,7 +2864,6 @@ function KhojoAppContent() {
                               : '98******10'}
                           </span>
                         </p>
-
                         {/* 4 OTP Digit Inputs + Countdown Timer Box */}
                         <div className="flex items-center justify-between gap-2 mt-6 mb-16">
                           <div className="flex items-center gap-2">
@@ -2835,12 +2885,11 @@ function KhojoAppContent() {
                               />
                             ))}
                           </div>
-
                           <button
                             type="button"
                             onClick={() => {
                               setRegOtpSeconds(167);
-                              showToast('OTP resent to your mobile!');
+                              showToast('Demo OTP · 0000');
                             }}
                             className="h-11 px-3 rounded-xl border border-gray-200 flex items-center gap-2 text-[12px] font-medium text-[#6E717A] hover:border-[#F58220] shrink-0"
                           >
@@ -2851,7 +2900,6 @@ function KhojoAppContent() {
                             <RotateCw className="w-3.5 h-3.5 text-[#141318]" />
                           </button>
                         </div>
-
                         <div className="flex items-center gap-2.5">
                           <button
                             type="button"
@@ -2877,20 +2925,18 @@ function KhojoAppContent() {
                     )}
                   </div>
                 )}
-
                 {/* STEPS 3 & 4: Warm Sunset Blurred Backdrop + Floating White Card */}
                 {(regStep === 3 || regStep === 4) && (
                   <div className="relative flex-1 flex flex-col items-center justify-center px-4 overflow-hidden">
                     <img
-                      src="https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=900&q=80"
+                      src="photos/photo-1495616811223-4d98c6e9c869.jpg"
                       alt="Sunset Horizon"
                       className="absolute inset-0 w-full h-full object-cover blur-[2px] scale-105"
                     />
                     <div className="absolute inset-0 bg-black/35" />
-
                     {/* STEP 3: Full Name, Username & Email Address */}
                     {regStep === 3 && (
-                      <div className="relative z-10 w-full bg-white rounded-none px-5 pt-6 pb-6 shadow-2xl space-y-3.5">
+                      <div className="relative z-10 w-full bg-white rounded-[26px] px-5 pt-6 pb-6 shadow-2xl space-y-3.5">
                         <div>
                           <label className="block text-[14px] font-bold text-[#141318] mb-1.5">
                             Full Name
@@ -2903,7 +2949,6 @@ function KhojoAppContent() {
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-[13px] text-[#141318] placeholder-gray-400 focus:outline-none focus:border-[#F58220]"
                           />
                         </div>
-
                         <div>
                           <label className="block text-[14px] font-bold text-[#141318] mb-1.5">
                             Username
@@ -2916,7 +2961,6 @@ function KhojoAppContent() {
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-[13px] text-[#141318] placeholder-gray-400 focus:outline-none focus:border-[#F58220]"
                           />
                         </div>
-
                         <div>
                           <label className="block text-[14px] font-bold text-[#141318] mb-1.5">
                             Email Address
@@ -2929,7 +2973,6 @@ function KhojoAppContent() {
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-[13px] text-[#141318] placeholder-gray-400 focus:outline-none focus:border-[#F58220]"
                           />
                         </div>
-
                         <div className="pt-2 flex items-center gap-2.5">
                           <button
                             type="button"
@@ -2953,14 +2996,12 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     )}
-
                     {/* STEP 4: Enter Password + Live Validation Checklist + Terms */}
                     {regStep === 4 && (
-                      <div className="relative z-10 w-full bg-white rounded-none px-5 pt-7 pb-6 shadow-2xl">
+                      <div className="relative z-10 w-full bg-white rounded-[26px] px-5 pt-7 pb-6 shadow-2xl">
                         <h2 className="text-[19px] font-extrabold text-[#141318] mb-4">
                           Enter Password
                         </h2>
-
                         <div className="relative">
                           <input
                             type={showRegPassword ? 'text' : 'password'}
@@ -2982,7 +3023,6 @@ function KhojoAppContent() {
                             )}
                           </button>
                         </div>
-
                         {/* Password Strength Rules */}
                         {(() => {
                           const has8Chars = regPassword.length >= 8;
@@ -3008,7 +3048,6 @@ function KhojoAppContent() {
                                   8 Characters
                                 </span>
                               </div>
-
                               <div className="flex items-center gap-2">
                                 {hasSymbol ? (
                                   <span className="w-3.5 h-3.5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
@@ -3027,7 +3066,6 @@ function KhojoAppContent() {
                                   Use one symbol
                                 </span>
                               </div>
-
                               <div className="flex items-center gap-2">
                                 {hasNumber ? (
                                   <span className="w-3.5 h-3.5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
@@ -3049,7 +3087,6 @@ function KhojoAppContent() {
                             </div>
                           );
                         })()}
-
                         {/* Terms & Conditions Checkbox */}
                         <button
                           type="button"
@@ -3067,12 +3104,11 @@ function KhojoAppContent() {
                           </span>
                           <span className="text-[11.5px] text-[#6E717A]">
                             I agree to the{' '}
-                            <span className="underline text-[#555761]">
+                            <span className="underline text-[#555761]" onClick={e=>{e.stopPropagation();setTerms(true)}}>
                               Terms &amp; Conditions
                             </span>
                           </span>
                         </button>
-
                         <div className="flex items-center gap-2.5">
                           <button
                             type="button"
@@ -3098,7 +3134,6 @@ function KhojoAppContent() {
                     )}
                   </div>
                 )}
-
                 {/* STEP 5: "Welcome to Khojo / Setting up your profile" Splash Loader */}
                 {regStep === 5 && (
                   <div
@@ -3109,18 +3144,16 @@ function KhojoAppContent() {
                     className="relative flex-1 flex flex-col items-center justify-center px-6 text-center text-white cursor-pointer overflow-hidden"
                   >
                     <img
-                      src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80"
+                      src="photos/photo-1464822759023-fed622ff2c3b.jpg"
                       alt="Mountain Highway"
                       className="absolute inset-0 w-full h-full object-cover scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-b from-slate-900/60 via-black/55 to-black/85" />
-
                     <div className="relative z-10 flex flex-col items-center">
                       <span className="text-[16px] font-semibold text-white mb-2">
                         Welcome to
                       </span>
                       <KhojoWordmarkLogo className="h-14" />
-
                       <p className="mt-24 text-[14px] font-medium text-white/95">
                         Setting up your profile
                       </p>
@@ -3128,7 +3161,6 @@ function KhojoAppContent() {
                     </div>
                   </div>
                 )}
-
                 {/* STEP 6: Location Permission Modal + Location & About You */}
                 {regStep === 6 && (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden">
@@ -3157,7 +3189,6 @@ function KhojoAppContent() {
                       </svg>
                       <KhojoWordmarkLogo className="h-14 relative z-10" />
                     </div>
-
                     {/* Location & Demographics Form */}
                     <div className="flex-1 flex flex-col justify-between px-5 pt-6 pb-6">
                       <div className="space-y-6">
@@ -3182,7 +3213,6 @@ function KhojoAppContent() {
                             </select>
                           </div>
                         </div>
-
                         <div>
                           <label className="block text-[15px] font-extrabold text-[#141318] mb-2.5">
                             About you
@@ -3199,7 +3229,6 @@ function KhojoAppContent() {
                               <option value="28 - 32">28 - 32</option>
                               <option value="33 - 40">33 - 40</option>
                             </select>
-
                             <select
                               value={regGender}
                               onChange={(e) => setRegGender(e.target.value)}
@@ -3211,7 +3240,6 @@ function KhojoAppContent() {
                               <option value="Non-Binary">Non-Binary</option>
                               <option value="Prefer not to say">Prefer not to say</option>
                             </select>
-
                             <select
                               value={regPronouns}
                               onChange={(e) => setRegPronouns(e.target.value)}
@@ -3225,7 +3253,6 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       </div>
-
                       <div>
                         <p className="text-center text-[10.5px] text-gray-400 mb-3">
                           This information is not shared on your profile
@@ -3242,7 +3269,6 @@ function KhojoAppContent() {
                         </button>
                       </div>
                     </div>
-
                     {/* Allow Location Access? Modal Overlay */}
                     {showLocationPrompt && (
                       <div className="absolute inset-0 z-40 bg-black/50 backdrop-blur-[1px] flex items-center justify-center px-4">
@@ -3287,7 +3313,6 @@ function KhojoAppContent() {
                     )}
                   </div>
                 )}
-
                 {/* STEP 7: What is Your Perfect Trip Like? + Select your Interests */}
                 {regStep === 7 && (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden">
@@ -3315,7 +3340,6 @@ function KhojoAppContent() {
                       </svg>
                       <KhojoWordmarkLogo className="h-14 relative z-10" />
                     </div>
-
                     {/* Pace & Interests Content */}
                     <div className="flex-1 flex flex-col justify-between px-4 pt-5 pb-6 overflow-y-auto scrollbar-none">
                       <div>
@@ -3329,7 +3353,6 @@ function KhojoAppContent() {
                             ? 'A thoughtful mix of iconic sights, local cafes, and unhurried downtime.'
                             : 'Sunrise treks, back-to-back adventures, and maximum exploration every day.'}
                         </p>
-
                         {/* 3 Colored Trip Pace Cards */}
                         <div className="grid grid-cols-3 gap-2.5 mt-4 mb-5">
                           {[
@@ -3380,7 +3403,6 @@ function KhojoAppContent() {
                             );
                           })}
                         </div>
-
                         {/* Select your Interests */}
                         <h3 className="text-[16.5px] font-extrabold text-[#141318] text-center">
                           Select your Interests
@@ -3388,7 +3410,6 @@ function KhojoAppContent() {
                         <p className="text-[11px] text-[#6E717A] text-center mt-0.5 mb-3">
                           Select at Least 3 Categories
                         </p>
-
                         <div className="flex flex-wrap items-center justify-center gap-2">
                           {[
                             'Culture',
@@ -3429,7 +3450,6 @@ function KhojoAppContent() {
                           })}
                         </div>
                       </div>
-
                       <button
                         type="button"
                         onClick={() => {
@@ -3446,7 +3466,6 @@ function KhojoAppContent() {
                     </div>
                   </div>
                 )}
-
                 {/* STEP 8: Add Friends (Royal Purple Swipe Card Deck) */}
                 {regStep === 8 &&
                   (() => {
@@ -3469,7 +3488,6 @@ function KhojoAppContent() {
                           <circle cx="42" cy="240" r="56" stroke="#FFFFFF" strokeWidth="2.5" />
                           <circle cx="340" cy="430" r="64" stroke="#FFFFFF" strokeWidth="2.5" />
                         </svg>
-
                         {/* Top Logo + Divider + Skip */}
                         <div className="relative z-10">
                           <div className="flex justify-center pb-3 border-b border-white/15">
@@ -3489,12 +3507,10 @@ function KhojoAppContent() {
                             Add Friends
                           </h2>
                         </div>
-
                         {/* Stacked White Traveler Card */}
                         <div className="relative z-10 my-auto pt-2">
                           {/* Back Card Peek */}
                           <div className="mx-5 h-3 bg-white/45 rounded-t-2xl -mb-1.5" />
-
                           <div className="bg-white rounded-[24px] p-3 text-[#141318] shadow-2xl">
                             <div className="relative h-56 rounded-2xl overflow-hidden">
                               <img
@@ -3517,7 +3533,6 @@ function KhojoAppContent() {
                                 </div>
                               </div>
                             </div>
-
                             {/* Interest Pills */}
                             <div className="flex items-center gap-1.5 mt-3">
                               {currentCandidate.tags.map((t) => (
@@ -3529,7 +3544,6 @@ function KhojoAppContent() {
                                 </span>
                               ))}
                             </div>
-
                             {/* 4-Column Stats */}
                             <div className="grid grid-cols-4 text-center pt-3 pb-1">
                               <div>
@@ -3558,7 +3572,6 @@ function KhojoAppContent() {
                               </div>
                             </div>
                           </div>
-
                           {/* Swipe Controls: <- Skip Profile | Add Friend -> */}
                           <div className="flex items-center justify-between px-1 mt-4 text-[13px] font-bold">
                             <button
@@ -3586,7 +3599,6 @@ function KhojoAppContent() {
                             </button>
                           </div>
                         </div>
-
                         {/* Bottom Next Button */}
                         <button
                           type="button"
@@ -3601,7 +3613,6 @@ function KhojoAppContent() {
                       </div>
                     );
                   })()}
-
                 {/* STEP 9: Join Squad (2x2 Grid + Pagination Dots + Next) */}
                 {regStep === 9 && (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden">
@@ -3622,7 +3633,6 @@ function KhojoAppContent() {
                       </svg>
                       <KhojoWordmarkLogo className="h-12 relative z-10" />
                     </div>
-
                     {/* White Body with 2x2 Squad Cards */}
                     <div className="flex-1 flex flex-col justify-between px-4 pt-4 pb-6 overflow-y-auto scrollbar-none">
                       <div>
@@ -3651,7 +3661,6 @@ function KhojoAppContent() {
                             <ArrowRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
-
                         <div className="grid grid-cols-2 gap-3">
                           {regSquadOptions.map((sq) => {
                             const joined = !!joinedRegSquads[sq.id];
@@ -3666,7 +3675,6 @@ function KhojoAppContent() {
                                   className="w-full h-full object-cover"
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-
                                 <div className="absolute inset-x-2.5 bottom-2.5 text-white">
                                   <div className="flex items-center gap-1.5 mb-1.5">
                                     <div className="w-7 h-7 rounded-md bg-white flex items-center justify-center shrink-0">
@@ -3678,7 +3686,6 @@ function KhojoAppContent() {
                                       {sq.name}
                                     </span>
                                   </div>
-
                                   <div className="flex items-center gap-1 text-[8.5px] text-white/90 mb-2">
                                     <span className="px-2 py-0.5 rounded-full border border-white/50">
                                       Adventure
@@ -3687,7 +3694,6 @@ function KhojoAppContent() {
                                       + 3 More
                                     </span>
                                   </div>
-
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -3709,7 +3715,6 @@ function KhojoAppContent() {
                             );
                           })}
                         </div>
-
                         {/* Pagination Dots */}
                         <div className="flex items-center justify-center gap-1.5 mt-4">
                           <span className="w-2 h-2 rounded-full bg-[#F27D24]" />
@@ -3717,7 +3722,6 @@ function KhojoAppContent() {
                           <span className="w-2 h-2 rounded-full bg-gray-300" />
                         </div>
                       </div>
-
                       <button
                         type="button"
                         onClick={() => {
@@ -3745,29 +3749,30 @@ function KhojoAppContent() {
                 )}
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 4: SIGN IN / OTP / REGISTER CARD
             ============================================================ */}
             {screen === 'signin' && (
               <div className="relative flex-1 flex flex-col items-center justify-center px-4 -mt-10 overflow-hidden">
                 <img
-                  src="https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=900&q=80"
+                  src="photos/photo-1495616811223-4d98c6e9c869.jpg"
                   alt="Sunset Horizon"
                   className="absolute inset-0 w-full h-full object-cover blur-[2px] scale-105"
                 />
                 <div className="absolute inset-0 bg-black/35" />
-
                 {/* Floating White Sign-In Card */}
-                <div className="relative z-10 w-full bg-white rounded-none px-5 py-7 shadow-2xl">
+                <button className="absolute z-20 top-12 left-5 text-white bg-black/40 rounded-full p-1" onClick={()=>setScreen('welcome')} aria-label="Back"><ChevronLeft/></button>
+                <div className="relative z-10 w-full bg-white rounded-[26px] px-5 py-7 shadow-2xl overflow-y-auto max-h-[80%] scrollbar-none">
                   <h2 className="text-[20px] font-extrabold text-[#141318] mb-5">
                     {isRegisterMode ? 'Create Account' : 'Sign in'}
                   </h2>
-
+                  <p className="text-xs text-gray-600 mb-3">Demo sign-in · Use sample details only.</p>
+                    
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      setScreen('home');
+                      if(otpMode&&otpCode!=='482910'){showToast('Use demo OTP 482910');return}
+                      setPassword('');setOtpCode('');setActiveTab('home');setScreen('home');
                     }}
                     className="space-y-3.5"
                   >
@@ -3780,7 +3785,6 @@ function KhojoAppContent() {
                         className="w-full px-4 py-3 rounded-xl border border-gray-200 text-[13px] text-[#141318] placeholder-gray-400 focus:outline-none focus:border-[#F58220]"
                       />
                     </div>
-
                     {!otpMode ? (
                       <div className="relative">
                         <input
@@ -3815,11 +3819,10 @@ function KhojoAppContent() {
                         />
                       </div>
                     )}
-
                     <div className="flex items-center justify-between">
                       <button
                         type="button"
-                        onClick={() => showToast('Password reset link sent!')}
+                        onClick={() => showToast('Demo reset · Use any sample password to sign in')}
                         className="text-[11.5px] text-gray-500 underline hover:text-[#141318]"
                       >
                         Forgot Password?
@@ -3834,7 +3837,6 @@ function KhojoAppContent() {
                         </button>
                       )}
                     </div>
-
                     <button
                       type="submit"
                       style={{
@@ -3845,26 +3847,24 @@ function KhojoAppContent() {
                       {isRegisterMode ? 'Continue' : 'Sign In'}
                     </button>
                   </form>
-
                   <div className="my-3 text-center text-[11px] font-semibold text-gray-400">
                     OR
                   </div>
-
                   <button
                     type="button"
                     onClick={() => {
                       if (!otpMode) {
                         setOtpMode(true);
-                        showToast('OTP sent to your phone/email');
+                        showToast('Demo OTP · 482910');
                       } else {
-                        setScreen('home');
+                        if(otpCode!=='482910'){showToast('Use demo OTP 482910');return}
+                        setOtpCode('');setActiveTab('home');setScreen('home');
                       }
                     }}
                     className="w-full py-3 rounded-xl bg-[#A3A3A3] hover:bg-[#8E8E8E] text-white text-[13.5px] font-bold transition-colors"
                   >
                     {otpMode ? 'Verify OTP & Enter Khojo' : 'Sign In with OTP'}
                   </button>
-
                   <div className="mt-5 flex items-center justify-center gap-3">
                     <span className="text-[12px] text-gray-500">Sign In using</span>
                     <button
@@ -3882,7 +3882,6 @@ function KhojoAppContent() {
                       <FacebookLogo />
                     </button>
                   </div>
-
                   <p className="mt-4 text-center text-[11.5px] text-gray-500">
                     {isRegisterMode ? 'Already on Khojo? ' : 'New to Khojo? '}
                     <button
@@ -3899,7 +3898,6 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5: LIGHT MODE HOME & 6 CORE KHOJO MODULES
             ============================================================ */}
@@ -3929,8 +3927,8 @@ function KhojoAppContent() {
                       />
                       <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#3B126E]" />
                     </button>
-
                     <div className="flex items-center gap-2.5">
+                      <div className="absolute left-1/2 -translate-x-1/2 text-white pointer-events-none"><Logo/></div>
                       {/* Notification Bell */}
                       <button
                         onClick={() => setScreen('notifications')}
@@ -3938,9 +3936,8 @@ function KhojoAppContent() {
                         className="relative w-9 h-9 rounded-full bg-white text-[#1D162B] flex items-center justify-center shadow-md active:scale-95 transition-transform"
                       >
                         <Bell className="w-[18px] h-[18px] stroke-[2.1]" />
-                        <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#F58220]" />
+                        {!seen&&<span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#F58220]" />}
                       </button>
-
                       {/* Chat Bubble */}
                       <button
                         onClick={() => {
@@ -3952,16 +3949,15 @@ function KhojoAppContent() {
                         className="relative w-9 h-9 rounded-full bg-white text-[#1D162B] flex items-center justify-center shadow-md active:scale-95 transition-transform"
                       >
                         <MessageCircle className="w-[18px] h-[18px] stroke-[2.1]" />
-                        <span className="absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full bg-[#F58220] text-white text-[9px] font-bold flex items-center justify-center">
-                          3
-                        </span>
+                        {chatThreads.some(c=>c.unread)&&<span className="absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full bg-[#F58220] text-white text-[9px] font-bold flex items-center justify-center">
+                          {chatThreads.filter(c=>c.unread).length}
+                        </span>}
                       </button>
                     </div>
                   </div>
                 )}
-
                 {/* Scrollable Content Viewport */}
-                <div className="flex-1 overflow-y-auto pb-24 scrollbar-none">
+                <div key={activeTab+(activeTab==='discover'&&selectedSearchCategory?'Results':'')} className="flex-1 overflow-y-auto pb-24 scrollbar-none">
                   {/* Royal Purple Gradient Sub-Header */}
                   <div
                     style={{
@@ -3995,7 +3991,6 @@ function KhojoAppContent() {
                         />
                       </svg>
                     )}
-
                     {/* Search Header Title & Pill Search Input when Search Tab is active */}
                     {activeTab === 'discover' && (
                       <div className="relative z-10 pb-2">
@@ -4018,18 +4013,14 @@ function KhojoAppContent() {
                                 Search
                               </h1>
                             </div>
-
                             {/* White Query Input Bar */}
                             <div className="bg-white rounded-full px-4 py-2.5 flex items-center justify-between gap-2 shadow-sm mb-3.5">
                               <input
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder={
-                                  selectedSearchCategory === 'People'
-                                    ? 'Rajesh'
-                                    : 'Hyderabad'
-                                }
+                            onKeyDown={e=>{if(e.key==='Enter'){setSelectedSearchCategory('TopResult');e.currentTarget.blur()}}}
+                                placeholder="Search Khojo"
                                 className="w-full bg-transparent text-[13.5px] font-medium text-[#141318] placeholder-[#141318] focus:outline-none"
                               />
                               {searchQuery && (
@@ -4042,7 +4033,6 @@ function KhojoAppContent() {
                                 </button>
                               )}
                             </div>
-
                             {/* Horizontal Scrollable Category Filter Pills */}
                             <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
                               {[
@@ -4063,14 +4053,7 @@ function KhojoAppContent() {
                                       setSelectedSearchCategory(
                                         isActivePill ? 'TopResult' : pill
                                       );
-                                      if (pill === 'People' && !searchQuery) {
-                                        setSearchQuery('Rajesh');
-                                      } else if (
-                                        pill !== 'People' &&
-                                        searchQuery === 'Rajesh'
-                                      ) {
-                                        setSearchQuery('Hyderabad');
-                                      }
+                                setSearchQuery('')
                                     }}
                                     className={`px-4 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap transition-all shrink-0 ${
                                       isActivePill
@@ -4097,23 +4080,18 @@ function KhojoAppContent() {
                                 value={searchQuery}
                                 onChange={(e) => {
                                   setSearchQuery(e.target.value);
-                                  if (e.target.value.trim().length > 0) {
-                                    setSelectedSearchCategory('TopResult');
-                                  }
                                 }}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') {
-                                    if (!searchQuery.trim()) setSearchQuery('Hyderabad');
                                     setSelectedSearchCategory('TopResult');
                                   }
                                 }}
-                                placeholder="Search Trips, Locations, People, and more..."
+                                placeholder="Search trips, places and people"
                                 className="w-full bg-transparent text-[12.5px] text-[#141318] placeholder-[#8E9099] focus:outline-none"
                               />
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (!searchQuery.trim()) setSearchQuery('Hyderabad');
                                   setSelectedSearchCategory('TopResult');
                                 }}
                                 className="text-[10.5px] font-bold text-[#F27D24] shrink-0"
@@ -4125,7 +4103,6 @@ function KhojoAppContent() {
                         )}
                       </div>
                     )}
-
                     {/* Explore Squads Header Title when Squads Tab is active */}
                     {activeTab === 'match' && (
                       <div className="relative z-10 pt-1 pb-1">
@@ -4134,7 +4111,6 @@ function KhojoAppContent() {
                         </h1>
                       </div>
                     )}
-
                     {/* My Trips Header Title when Trips Tab (Plane) is active */}
                     {activeTab === 'trips' && (
                       <div className="relative z-10 pt-1 pb-1">
@@ -4143,14 +4119,12 @@ function KhojoAppContent() {
                         </h1>
                       </div>
                     )}
-
                     {/* Challenges Header Title + Streak 16 when Challenges Tab (Flag) is active */}
                     {activeTab === 'eco' && (
                       <div className="relative z-10 pt-1 pb-1 flex items-center justify-between">
                         <h1 className="text-[22px] font-bold tracking-tight text-white">
                           Challenges
                         </h1>
-
                         <div className="flex items-center gap-1.5">
                           <svg width="22" height="26" viewBox="0 0 24 28" fill="none">
                             <path
@@ -4173,13 +4147,12 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     )}
-
                     {/* Horizontal Stories Row (only shown on Home tab for clean header focus) */}
                     {activeTab === 'home' && (
                       <div className="relative z-10 flex items-center gap-3.5 overflow-x-auto pb-1 scrollbar-none">
                         {/* Add Story Button */}
                         <button
-                          onClick={() => setScreen('createPost')}
+                          onClick={() => {setStoryMode(true);setScreen('createPost')}}
                           className="flex flex-col items-center gap-1.5 shrink-0"
                         >
                           <div className="w-14 h-14 rounded-full bg-[#F58220] flex items-center justify-center shadow-md active:scale-95 transition-transform">
@@ -4189,33 +4162,33 @@ function KhojoAppContent() {
                             Add Story
                           </span>
                         </button>
-
                         {/* Traveler Stories */}
-                        {stories.map((st) => (
+                        {[...userStories,...stories].map((st) => (
                           <button
                             key={st.id}
+                            aria-label={st.name+" story"}
                             onClick={() => setActiveStory(st)}
                             className="flex flex-col items-center gap-1.5 shrink-0"
                           >
                             <div className="p-[2px] rounded-full bg-gradient-to-tr from-[#F58220] to-[#FBBF24]">
                               <img
                                 src={st.avatar}
-                                alt={st.name}
+                                alt={st.name.split(" ")[0]}
                                 className="w-[52px] h-[52px] rounded-full object-cover border-2 border-[#3B126E]"
                               />
                             </div>
                             <span className="text-[10.5px] font-medium text-white/95 max-w-[60px] truncate">
-                              {st.name}
+                              {st.name.split(" ")[0]}
                             </span>
                           </button>
                         ))}
                       </div>
                     )}
                   </div>
-
-                  {/* TAB 1: HOME FEED (Upcoming Trips + Fashion Promo Banner + Social Posts) */}
+                  {/* TAB 1: HOME FEED (Upcoming Trips + Khojo Store Banner + Social Posts) */}
                   {activeTab === 'home' && (
                     <div className="pt-4 space-y-4">
+                      {connectionPanel()}
                       {/* Upcoming Trips Carousel */}
                       <section className="px-4">
                         <div className="flex items-center justify-between mb-2.5">
@@ -4226,10 +4199,9 @@ function KhojoAppContent() {
                             onClick={() => setActiveTab('trips')}
                             className="text-[11px] font-bold text-[#EA5B0C]"
                           >
-                            Trip Board →
+                            Trip board
                           </button>
                         </div>
-
                         <div
                           onClick={() =>
                             setUpcomingIndex((upcomingIndex + 1) % upcomingTrips.length)
@@ -4251,7 +4223,6 @@ function KhojoAppContent() {
                             </p>
                           </div>
                         </div>
-
                         {/* Carousel Pagination Dots */}
                         <div className="flex items-center justify-center gap-1.5 mt-2.5">
                           {upcomingTrips.map((t, i) => (
@@ -4268,65 +4239,32 @@ function KhojoAppContent() {
                           ))}
                         </div>
                       </section>
-
-                      {/* Fashion Sale / Clothing for Every KHOJI Banner */}
-                      <section className="px-4">
-                        <div
-                          onClick={() => setActiveTab('discover')}
-                          className="relative h-[182px] rounded-2xl overflow-hidden shadow-sm bg-[#E8DEC8] cursor-pointer flex items-center justify-between"
-                        >
-                          <img
-                            src="https://images.unsplash.com/photo-1523381210434-271e8be1f52b?auto=format&fit=crop&w=800&q=80"
-                            alt="Khojo Apparel"
-                            className="absolute inset-0 w-full h-full object-cover opacity-35"
-                          />
-                          {/* Left Purple Blob */}
-                          <div className="relative z-10 w-[52%] h-full bg-[#6B629B]/95 rounded-r-[72px] p-3.5 flex flex-col justify-between text-white">
-                            <div>
-                              <span className="text-[9px] font-bold tracking-widest uppercase opacity-90">
-                                FASHION
-                              </span>
-                              <div className="text-[22px] font-black leading-none tracking-tight">
-                                SALE
-                              </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-1 my-1">
-                              <span className="px-1.5 py-0.5 rounded bg-black/35 text-[8px] font-semibold text-center">
-                                Mountain Tees
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded bg-black/35 text-[8px] font-semibold text-center">
-                                Trail Hoodies
-                              </span>
-                            </div>
-                            <span className="text-[10px] font-extrabold tracking-wide">
-                              UPTO 20% OFF
-                            </span>
-                          </div>
-
-                          {/* Right Saffron Blob */}
-                          <div className="relative z-10 w-[44%] h-[88%] bg-[#F28C28]/95 rounded-l-[64px] p-3 flex flex-col justify-center text-white text-right">
-                            <span className="text-[13px] font-extrabold leading-tight">
-                              Clothing
-                            </span>
-                            <span className="text-[9.5px] opacity-95">for Every</span>
-                            <span className="text-[18px] font-black tracking-tight mt-0.5">
-                              KHOJI
-                            </span>
-                            <span className="text-[8px] leading-tight opacity-90 mt-1">
-                              Eco-woven trek gear built for Indian trails
-                            </span>
-                          </div>
-                        </div>
+                      <section className="px-4" aria-label="Khojo Store">
+                        <a className="store-banner" href="https://khojo.store/"
+                          target={Capacitor.isNativePlatform()?'_self':'_blank'}
+                          rel="noopener noreferrer" aria-label="Shop hemp travel bags at Khojo Store (opens in browser)">
+                          <span className="store-bags" aria-hidden="true"/>
+                          <span className="store-copy">
+                            <span className="store-brand"><ShoppingBag size={15} aria-hidden="true"/>Khojo Store</span>
+                            <strong>Carry More.<br/><em>Wander Freely.</em></strong>
+                            <span className="store-product">Hemp travel bags</span>
+                            <span className="store-action">Shop now</span>
+                          </span>
+                        </a>
                       </section>
-
                       {/* Social Travel Feed Posts */}
                       <section className="px-4 space-y-3.5">
-                        {feedPosts.map((post) => {
+                        <div className="flex items-center gap-5">
+                          <h2 className="text-base font-extrabold">{savedOnly?'Saved posts':'Travel stories'}</h2>
+                          <button className="flex items-center gap-1 font-bold text-xs text-purple-900" onClick={()=>setSavedOnly(!savedOnly)}><Bookmark size={15}/>{savedOnly?'Show all':'Saved'}</button>
+                        </div>
+                        {savedOnly&&!feedPosts.some(post=>savedPosts[post.id])&&<p className="text-sm text-gray-600 pb-4">Use the bookmark on any post to save it here.</p>}
+                        {feedPosts.filter(p=>!savedOnly||savedPosts[p.id]).map((post) => {
                           const isLiked = !!likedPosts[post.id];
                           const isSaved = !!savedPosts[post.id];
                           return (
                             <article
-                              key={post.id}
+                              key={post.id} data-feed-post={post.id} data-story={post.photos?'new':undefined}
                               onClick={() => setSelectedFeedPost(post)}
                               className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 cursor-pointer hover:border-purple-200 transition-colors"
                             >
@@ -4355,35 +4293,34 @@ function KhojoAppContent() {
                                 </div>
                                 <div className="text-right">
                                   <div className="flex items-center justify-end gap-1 text-[10.5px] font-semibold text-[#141318]">
-                                    <span>{post.location.split(',')[0]}</span>
-                                    <MapPin className="w-3 h-3 text-[#F58220]" />
+                                    {post.location&&<><span className="pc-place">{post.location.split(',')[0]}</span>
+                                    <MapPin className="w-3 h-3 text-[#F58220]" /></>}
                                   </div>
                                   <span className="text-[9.5px] text-gray-400">
                                     {post.time}
                                   </span>
                                 </div>
                               </div>
-
-                              <h3 className="text-[15px] font-extrabold text-[#141318] mb-1">
-                                {post.title}
-                              </h3>
-                              <p className="text-[12px] text-[#555761] leading-relaxed mb-2.5">
-                                {post.caption}
-                              </p>
-
+                              {post.title&&<h3 className="pc-text text-[15px] font-extrabold text-[#141318] mb-1">{post.title}</h3>}
+                              {post.caption&&<p className="pc-text text-[12px] text-[#555761] leading-relaxed mb-2.5">{post.caption}</p>}
+                              {!!post.people?.length&&<p className="pc-by">With {post.people.join(', ')}</p>}
                               {/* Post Photo */}
-                              <div className="relative rounded-xl overflow-hidden mb-2.5">
-                                <img
-                                  src={post.image}
-                                  alt={post.title}
-                                  className="w-full h-48 object-cover"
-                                />
-                                <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-emerald-300 text-[9.5px] font-semibold flex items-center gap-1">
+                              <div data-user-post={post.photos?true:undefined} className="relative rounded-xl overflow-hidden mb-2.5">
+                                <div className="flex overflow-x-auto snap-x snap-mandatory scrollbar-none">
+                                  {(post.photos?.length?post.photos:[post.image]).map((img,i)=><button type="button" key={i} className="relative shrink-0 w-full snap-start" onClick={e=>{e.stopPropagation();setLightboxPhoto({url:img,caption:post.title||post.caption,filter:post.looks?.[i]})}}>
+                                    <img src={img} style={{filter:post.looks?.[i]}} alt={post.title||"Travel photo "+(i+1)} className="w-full h-48 object-cover"/>
+                                    {post.photos?.length>1&&<span className="absolute top-2 right-2 rounded-full bg-black/60 px-2 text-xs text-white">{i+1}/{post.photos.length}</span>}
+                                  </button>)}
+                                </div>
+                                {post.ecoTag&&<span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-emerald-300 text-[9.5px] font-semibold flex items-center gap-1">
                                   <Leaf className="w-3 h-3" />
                                   {post.ecoTag}
-                                </span>
+                                </span>}
                               </div>
-
+                              {!!post.topics?.length&&<p className="pc-by">{post.topics.map(t=>'#'+t).join(' ')}</p>}
+                              {post.trip&&<button className="pc-trip" onClick={e=>{e.stopPropagation();openTrip(post.trip)}}>
+                                <img src={post.trip.image} alt=""/><span>{post.trip.title}<small>{post.trip.location} · {post.trip.duration}</small></span><ChevronRight size={18}/>
+                              </button>}
                               {/* Post Action Row */}
                               <div
                                 onClick={(e) => e.stopPropagation()}
@@ -4392,10 +4329,7 @@ function KhojoAppContent() {
                                 <div className="flex items-center gap-4">
                                   <button
                                     onClick={() =>
-                                      setLikedPosts((prev) => ({
-                                        ...prev,
-                                        [post.id]: !prev[post.id]
-                                      }))
+                                      like(post)
                                     }
                                     className={`flex items-center gap-1 text-xs font-semibold ${
                                       isLiked ? 'text-rose-500' : 'hover:text-rose-500'
@@ -4406,23 +4340,14 @@ function KhojoAppContent() {
                                     />
                                     <span>{post.likes + (isLiked ? 1 : 0)}</span>
                                   </button>
-
+                                  <CommentButton {...discussion(post)}/>
                                   <button
-                                    onClick={() => setScreen('chatThread')}
-                                    className="flex items-center gap-1 text-xs font-semibold hover:text-[#3B126E]"
-                                  >
-                                    <MessageSquare className="w-4 h-4" />
-                                    <span>18</span>
-                                  </button>
-
-                                  <button
-                                    onClick={() => showToast('Post link shared!')}
+                                    onClick={() => setShare([post.title,post.caption].filter(Boolean).join(' · ')||'Travel post by '+post.author)}
                                     className="hover:text-[#F58220]"
                                   >
                                     <Share2 className="w-4 h-4" />
                                   </button>
                                 </div>
-
                                 <button
                                   onClick={() =>
                                     setSavedPosts((prev) => ({
@@ -4439,10 +4364,10 @@ function KhojoAppContent() {
                                   />
                                 </button>
                               </div>
+                              <CommentPreview {...discussion(post)}/>
                             </article>
                           );
                         })}
-
                         {/* POLL CARD #1: QUICK DESTINATION POLL ("Where to go for next trip?") */}
                         <article className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100">
                           <div className="flex items-center justify-between mb-2.5">
@@ -4469,18 +4394,16 @@ function KhojoAppContent() {
                               </div>
                             </div>
                             <button
-                              onClick={() => showToast('Poll options')}
+                              onClick={() => setOptions('Poll')}
                               aria-label="More options"
                               className="p-1 text-gray-500 hover:text-[#141318]"
                             >
                               <MoreVertical className="w-4 h-4" />
                             </button>
                           </div>
-
                           <h3 className="text-[15px] font-semibold text-[#141318] mb-2.5">
                             Where to go for next trip?
                           </h3>
-
                           <div className="space-y-2">
                             {['Delhi', 'Ladakh', 'Chennai'].map((option) => {
                               const isPicked = quickPollChoice === option;
@@ -4506,12 +4429,12 @@ function KhojoAppContent() {
                               );
                             })}
                           </div>
-
                           <p className="text-[10.5px] text-[#6E717A] mt-2.5">
                             {quickPollTotal}/16 people voted
                           </p>
+                          <CommentButton {...discussion(quickDiscussion)}/>
+                          <CommentPreview {...discussion(quickDiscussion)}/>
                         </article>
-
                         {/* AI-MATCHED TRAVEL BUDDIES HORIZONTAL CAROUSEL */}
                         <div className="pt-1">
                           <div className="flex items-center justify-between mb-2.5">
@@ -4525,7 +4448,6 @@ function KhojoAppContent() {
                               See All →
                             </button>
                           </div>
-
                           <div className="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none">
                             {homeAiBuddies.map((buddy) => {
                               const isFollowing = !!followedBuddies[buddy.id];
@@ -4558,9 +4480,7 @@ function KhojoAppContent() {
                                       </svg>
                                     </div>
                                   )}
-
                                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-
                                   <span
                                     style={{
                                       backgroundColor: buddy.matchBg,
@@ -4570,7 +4490,6 @@ function KhojoAppContent() {
                                   >
                                     {buddy.matchPct}
                                   </span>
-
                                   <div
                                     onClick={(e) => e.stopPropagation()}
                                     className="absolute inset-x-2.5 bottom-2.5 text-white"
@@ -4588,7 +4507,6 @@ function KhojoAppContent() {
                                     <p className="text-[9.5px] text-white/80 truncate mb-2">
                                       {buddy.handle}
                                     </p>
-
                                     <div className="flex items-center gap-1.5">
                                       <button
                                         type="button"
@@ -4611,7 +4529,6 @@ function KhojoAppContent() {
                                       >
                                         {isFollowing ? 'Following' : 'Follow'}
                                       </button>
-
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -4641,7 +4558,6 @@ function KhojoAppContent() {
                             })}
                           </div>
                         </div>
-
                         {/* LOCAL BUSINESS OFFER CARD: SKY PARAGLIDING ("Summer Sky Offer!") */}
                         <article className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
                           <div
@@ -4694,7 +4610,6 @@ function KhojoAppContent() {
                                 </p>
                               </div>
                             </div>
-
                             <div className="text-right shrink-0">
                               <div className="flex items-center justify-end gap-1 text-[11px] font-medium text-[#141318]">
                                 <span>Chandigarh</span>
@@ -4705,7 +4620,6 @@ function KhojoAppContent() {
                               </span>
                             </div>
                           </div>
-
                           <div
                             onClick={() => {
                               setBusinessSubTab('activities');
@@ -4721,7 +4635,6 @@ function KhojoAppContent() {
                               paragliding experience in Chandigarh
                             </p>
                           </div>
-
                           <div
                             onClick={() => {
                               setBusinessSubTab('activities');
@@ -4730,7 +4643,7 @@ function KhojoAppContent() {
                             className="relative h-44 w-full cursor-pointer overflow-hidden"
                           >
                             <img
-                              src="https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&w=900&q=80"
+                              src="photos/photo-1503220317375-aaad61436b1b.jpg"
                               alt="Sky Paragliding Chandigarh"
                               className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                             />
@@ -4738,7 +4651,6 @@ function KhojoAppContent() {
                               Limited Time Offer
                             </span>
                           </div>
-
                           <div className="px-3.5 pt-3 pb-2.5 border-b border-gray-100">
                             <div className="flex items-start justify-between gap-2">
                               <div>
@@ -4749,7 +4661,6 @@ function KhojoAppContent() {
                                   Sky Paragliding
                                 </p>
                               </div>
-
                               <div className="text-right">
                                 <div className="flex items-center justify-end gap-0.5">
                                   {[1, 2, 3, 4].map((s) => (
@@ -4770,12 +4681,10 @@ function KhojoAppContent() {
                                 </div>
                               </div>
                             </div>
-
                             <div className="flex items-center justify-between mt-2.5">
                               <span className="text-[11.5px] font-medium text-[#2D2E33]">
                                 Duration: 2Hr
                               </span>
-
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
@@ -4787,7 +4696,6 @@ function KhojoAppContent() {
                                 >
                                   Reviews
                                 </button>
-
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -4814,7 +4722,6 @@ function KhojoAppContent() {
                               </div>
                             </div>
                           </div>
-
                           <div className="px-3.5 py-2.5 flex items-center justify-between text-[#141318]">
                             <div className="flex items-center gap-4">
                               <button
@@ -4830,31 +4737,19 @@ function KhojoAppContent() {
                                 <Heart className="w-4 h-4 fill-red-500 text-red-500" />
                                 <span>{500 + (likedPosts.bizOffer ? 1 : 0)}</span>
                               </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setBusinessSubTab('reviews');
-                                  setScreen('businessProfile');
-                                }}
-                                className="flex items-center gap-1.5 text-[12.5px] font-semibold"
-                              >
-                                <MessageCircle className="w-4 h-4 stroke-[2]" />
-                                <span>50</span>
-                              </button>
+                              <CommentButton {...discussion(offerDiscussion)}/>
                             </div>
-
                             <button
                               type="button"
-                              onClick={() => showToast('Offer shared with your squad!')}
+                              onClick={() => setShare('Khojo travel offer')}
                               aria-label="Share offer"
                               className="text-[#141318] hover:text-[#F58220]"
                             >
                               <Share2 className="w-4 h-4" />
                             </button>
                           </div>
+                          <div className="px-3.5 pb-3.5"><CommentPreview {...discussion(offerDiscussion)}/></div>
                         </article>
-
                         {/* POLL CARD #2: DETAILED TRIP POLL WITH RADIO OPTIONS & VOTES */}
                         <article className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100">
                           <div className="flex items-center justify-between mb-2.5">
@@ -4880,7 +4775,6 @@ function KhojoAppContent() {
                                 </p>
                               </div>
                             </div>
-
                             <div className="text-right">
                               <div className="flex items-center justify-end gap-1 text-[11px] font-medium text-[#141318]">
                                 <span>Chennai</span>
@@ -4891,7 +4785,6 @@ function KhojoAppContent() {
                               </span>
                             </div>
                           </div>
-
                           <h3 className="text-[15.5px] font-bold text-[#141318] mb-1">
                             Where to go for next trip?
                           </h3>
@@ -4899,7 +4792,6 @@ function KhojoAppContent() {
                             We are planning a trip next week, but we haven&apos;t decided on a
                             location, Where would you like to go?
                           </p>
-
                           <div className="space-y-2.5">
                             {Object.entries(detailedPollVotes).map(([place, votes]) => {
                               const isSelected = detailedPollChoice === place;
@@ -4937,7 +4829,6 @@ function KhojoAppContent() {
                                       {place}
                                     </span>
                                   </div>
-
                                   <span
                                     className={`text-[11.5px] font-semibold ${
                                       isSelected ? 'text-[#EA5B0C]' : 'text-[#8E9099]'
@@ -4949,21 +4840,20 @@ function KhojoAppContent() {
                               );
                             })}
                           </div>
-
                           <p className="text-[10.5px] text-[#6E717A] mt-3">
                             {Object.values(detailedPollVotes).reduce((a, b) => a + b, 0)}/16
                             people voted
                           </p>
+                          <CommentButton {...discussion(tripDiscussion)}/>
+                          <CommentPreview {...discussion(tripDiscussion)}/>
                         </article>
                       </section>
                     </div>
                   )}
-
                   {/* TAB 2: SEARCH & EXPLORE (Quick Picks + Browse Categories + People You May Know + Explore Grid) */}
                   {activeTab === 'discover' &&
                     (() => {
                       const q = searchQuery.trim().toLowerCase();
-
                       const quickPicksList = [
                         {
                           id: 'qp1',
@@ -4971,7 +4861,7 @@ function KhojoAppContent() {
                           travellers: '12 Travellers',
                           badge: 'Group Travel',
                           image:
-                            'https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=800&q=80'
+                            'photos/photo-1599661046289-e31897846e41.jpg'
                         },
                         {
                           id: 'qp2',
@@ -4979,7 +4869,7 @@ function KhojoAppContent() {
                           travellers: '06 Travellers',
                           badge: 'Coastal',
                           image:
-                            'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=800&q=80'
+                            'photos/photo-1512343879784-a960bf40e7f2.jpg'
                         },
                         {
                           id: 'qp3',
@@ -4987,28 +4877,27 @@ function KhojoAppContent() {
                           travellers: '08 Travellers',
                           badge: 'Eco Trek',
                           image:
-                            'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=800&q=80'
+                            'photos/photo-1626621341517-bbf3d9990a23.jpg'
                         }
                       ];
-
                       const peopleSuggestions = [
                         {
                           id: 'pymk1',
-                          name: 'Rajesh Kumar',
-                          handle: '@rajadventures',
-                          ageGender: '28 Male (He/Him)',
+                          name: 'Priya Singh',
+                          handle: '@priyawalks',
+                          ageGender: '28 Female (She/Her)',
                           bio: 'Chasing sunrises & heritage forts across Rajasthan and Himachal.',
                           avatar:
-                            'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=500&q=80'
+                            'photos/photo-1524504388940-b1c1722653e1.jpg'
                         },
                         {
                           id: 'pymk2',
-                          name: 'Rajesh Kumar',
-                          handle: '@rajadventures',
+                          name: 'Amit Verma',
+                          handle: '@AmitP',
                           ageGender: '29 Male (He/Him)',
                           bio: 'Mountain roadtrips, local street food & slow travel.',
                           avatar:
-                            'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=500&q=80'
+                            'photos/photo-1506794778202-cad84cf45f1d.jpg'
                         },
                         {
                           id: 'pymk3',
@@ -5017,19 +4906,18 @@ function KhojoAppContent() {
                           ageGender: '26 Male (He/Him)',
                           bio: 'Backpacking India one train journey at a time.',
                           avatar:
-                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80'
+                            'photos/photo-1507003211169-0a1dd7228f2d.jpg'
                         },
                         {
                           id: 'pymk4',
-                          name: 'Rajesh Kumar',
-                          handle: '@rajadventures',
+                          name: 'Arjun Joshi',
+                          handle: '@arjunexplores',
                           ageGender: '27 Male (He/Him)',
                           bio: 'Night street photography & solo Himalayan treks.',
                           avatar:
-                            'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=500&q=80'
+                            'photos/photo-1519085360753-af0119f7cbe7.jpg'
                         }
                       ];
-
                       const hotelListings = [
                         {
                           id: 'ht1',
@@ -5040,7 +4928,7 @@ function KhojoAppContent() {
                           price: '₹8500/',
                           unit: 'night',
                           image:
-                            'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=900&q=80',
+                            'photos/photo-1545324418-cc1a3fa10c00.jpg',
                           amenities: ['Free Wifi', 'Restaurant', 'Room Service', 'Spa']
                         },
                         {
@@ -5052,36 +4940,34 @@ function KhojoAppContent() {
                           price: '₹8500/',
                           unit: 'night',
                           image:
-                            'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80',
+                            'photos/photo-1566073771259-6a8506099945.jpg',
                           amenities: ['Free Wifi', 'Restaurant', 'Room Service', 'Spa']
                         }
                       ];
-
                       const locationListings = [
                         {
                           id: 'loc1',
                           name: 'Dudhsagar Waterfall',
-                          address: 'Gandhi Nagar, Rishikesh',
+                          address: 'Goa, India',
                           rating: 4,
                           price: '₹500/',
                           unit: 'person',
                           duration: 'Duration: Full Day',
                           image:
-                            'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=80'
+                            'photos/photo-1432405972618-c60b0225b8f9.jpg'
                         },
                         {
                           id: 'loc2',
-                          name: 'Dudhsagar Waterfall',
+                          name: 'Laxman Jhula',
                           address: 'Gandhi Nagar, Rishikesh',
                           rating: 4,
                           price: '₹500/',
                           unit: 'person',
                           duration: 'Duration: Full Day',
                           image:
-                            'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=80'
+                            'photos/photo-1432405972618-c60b0225b8f9.jpg'
                         }
                       ];
-
                       const challengeCards = [
                         {
                           id: 'ch-big-walker',
@@ -5090,7 +4976,7 @@ function KhojoAppContent() {
                           squadType: 'warriors',
                           shield: 'red',
                           image:
-                            'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=600&q=80',
+                            'photos/photo-1579783902614-a3fb3927b6a5.jpg',
                           progressPct: 62,
                           progressText: '7/12 People Completed',
                           isNew: false
@@ -5102,7 +4988,7 @@ function KhojoAppContent() {
                           squadType: 'warriors',
                           shield: 'gold',
                           image:
-                            'https://images.unsplash.com/photo-1444464666168-49d633b86797?auto=format&fit=crop&w=600&q=80',
+                            'photos/photo-1444464666168-49d633b86797.jpg',
                           progressPct: 62,
                           progressText: '7/12 People Completed',
                           isNew: false
@@ -5114,7 +5000,7 @@ function KhojoAppContent() {
                           squadType: 'warriors',
                           shield: 'blue',
                           image:
-                            'https://images.unsplash.com/photo-1517732306149-e8f829eb588a?auto=format&fit=crop&w=600&q=80',
+                            'photos/photo-1517732306149-e8f829eb588a.jpg',
                           progressPct: 62,
                           progressText: '7/12 People Completed',
                           isNew: false
@@ -5126,12 +5012,72 @@ function KhojoAppContent() {
                           squadType: 'skaters',
                           shield: 'green',
                           image:
-                            'https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e?auto=format&fit=crop&w=600&q=80',
+                            'photos/photo-1520045892732-304bc3ac5d8e.jpg',
                           progressPct: 0,
                           progressText: '',
                           isNew: true
                         }
                       ];
+
+                      const searchSquads=[                                      {
+                                        id: 'sq1',
+                                        name: 'Panaroid\nPolaroid',
+                                        badgeText: 'New Trip Soon!',
+                                        image:
+                                          'photos/photo-1526047932273-341f2a7631f9.jpg'
+                                      },
+                                      {
+                                        id: 'sq2',
+                                        name: 'Sunday\nSkaters',
+                                        badgeText: null,
+                                        image:
+                                          'photos/photo-1520045892732-304bc3ac5d8e.jpg'
+                                      },
+                                      {
+                                        id: 'sq3',
+                                        name: 'Weekend\nWarriors',
+                                        badgeText: null,
+                                        image:
+                                          'photos/photo-1464822759023-fed622ff2c3b.jpg'
+                                      },
+                                      {
+                                        id: 'sq4',
+                                        name: 'Food\nFanatics',
+                                        badgeText: '2 Trips Active',
+                                        image:
+                                          'photos/photo-1565958011703-44f9829ba187.jpg'
+                                      }]
+                      const searchActivities=[                                      {
+                                        id: 'act-adult',
+                                        title: 'Paragliding - Adult',
+                                        host: 'Sky Paragliding',
+                                        price: '₹1200/',
+                                        duration: 'Duration: 2Hr',
+                                        limitedOffer: true,
+                                        image:
+                                          'photos/photo-1503220317375-aaad61436b1b.jpg'
+                                      },
+                                      {
+                                        id: 'act-kids',
+                                        title: 'Paragliding - Kids [8-15 years]',
+                                        host: 'Sky Paragliding',
+                                        price: '₹600/',
+                                        duration: 'Duration: 2Hr',
+                                        limitedOffer: false,
+                                        image:
+                                          'photos/photo-1503220317375-aaad61436b1b.jpg'
+                                      }]
+                      const match=(item)=>!q||Object.entries(item).some(([k,v])=>!['id','avatar','image'].includes(k)&&String(v).toLowerCase().replace(/\s+/g,' ').includes(q))
+                      const tripList=[...quickPicksList,...myUpcomingTripsList.map(t=>({id:t.id,title:t.title,location:t.location,image:t.image,badge:t.status,travellers:t.duration}))]
+                      const matchingSquads=searchSquads.filter(match)
+                      const matchingActivities=searchActivities.filter(match)
+                      const resultGroups={Hotels:hotelListings.filter(match),Trips:tripList.filter(match),People:peopleSuggestions.filter(match),Locations:locationListings.filter(match),Challenges:challengeCards.filter(match),Squads:matchingSquads,Activities:matchingActivities}
+                      const canShow=group=> (selectedSearchCategory==='TopResult'||selectedSearchCategory===group)&&resultGroups[group].length>0
+                      const planPick=trip=>{
+                        const t=myUpcomingTripsList.find(x=>x.id===trip.id)
+                        if(t){openTrip(t);return}
+                        setDraftId(null);setQtTravelTo(trip.title.split(/,| Beach| Expedition/)[0]);setScreen('quickTrip')
+                      }
 
                       return (
                         <div className="bg-white rounded-t-[26px] -mt-2 pt-4 pb-6 space-y-5 min-h-full">
@@ -5141,51 +5087,19 @@ function KhojoAppContent() {
                           {selectedSearchCategory !== null ? (
                             <div className="px-4 space-y-4">
                               {/* VIEW A: TOP RESULT + HOTELS (Default search results or Hotels pill) */}
-                              {(selectedSearchCategory === 'TopResult' ||
-                                selectedSearchCategory === 'Hotels') && (
-                                <>
-                                  {selectedSearchCategory === 'TopResult' && (
-                                    <div>
-                                      <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
-                                        Top Result
-                                      </h2>
-                                      <div
-                                        onClick={() =>
-                                          setSelectedSearchCategory('Locations')
-                                        }
-                                        className="relative h-[156px] rounded-2xl overflow-hidden shadow-sm cursor-pointer group"
-                                      >
-                                        <img
-                                          src="https://images.unsplash.com/photo-1603262110263-fb0112e7cc33?auto=format&fit=crop&w=900&q=80"
-                                          alt="Hyderabad Charminar"
-                                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                        />
-                                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-blue-950/25 to-blue-900/20" />
-
-                                        <div className="absolute top-2.5 left-3 flex items-center gap-1 text-white text-[10px] font-semibold">
-                                          <MapPin className="w-3 h-3 fill-white text-[#141318]" />
-                                          <span>Location</span>
-                                        </div>
-
-                                        <div className="absolute bottom-3 left-3.5 text-white">
-                                          <h3 className="text-[17px] font-bold leading-tight">
-                                            {searchQuery.trim() || 'Hyderabad'}
-                                          </h3>
-                                          <p className="text-[11px] text-white/85">
-                                            Telangana
-                                          </p>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  )}
-
+                          {!Object.keys(resultGroups).some(canShow)&&<div className="py-6 text-center space-y-4">
+                            <h2 className="font-bold text-base">No matches found</h2>
+                            <p className="text-sm text-gray-600">Try Goa, Spiti or Hyderabad, or browse all categories.</p>
+                            <button className="text-purple-900 font-bold text-sm" onClick={()=>{setSelectedSearchCategory(null);setSearchQuery('')}}>Browse all</button>
+                          </div>}
+                          {canShow('Hotels')&&(<>
                                   {/* Hotels Section */}
                                   <div>
                                     <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                       Hotels
                                     </h2>
                                     <div className="space-y-3.5">
-                                      {hotelListings.map((hotel) => {
+                                      {resultGroups.Hotels.map((hotel) => {
                                         const isPicked = !!selectedHotelIds[hotel.id];
                                         return (
                                           <div
@@ -5199,7 +5113,6 @@ function KhojoAppContent() {
                                                 className="w-full h-full object-cover"
                                               />
                                             </div>
-
                                             <div className="p-3.5">
                                               <div className="flex items-start justify-between gap-2">
                                                 <div>
@@ -5210,7 +5123,6 @@ function KhojoAppContent() {
                                                     {hotel.address}
                                                   </p>
                                                 </div>
-
                                                 <div className="text-right">
                                                   <div className="flex items-center justify-end gap-0.5">
                                                     {[1, 2, 3, 4, 5].map((s) => (
@@ -5237,7 +5149,6 @@ function KhojoAppContent() {
                                                   </div>
                                                 </div>
                                               </div>
-
                                               <div className="flex items-end justify-between gap-2 mt-2.5">
                                                 <div className="flex flex-wrap gap-1.5 max-w-[54%]">
                                                   {hotel.amenities.map((am) => (
@@ -5249,7 +5160,6 @@ function KhojoAppContent() {
                                                     </span>
                                                   ))}
                                                 </div>
-
                                                 <div className="flex items-center gap-1.5 shrink-0">
                                                   <button
                                                     type="button"
@@ -5292,15 +5202,14 @@ function KhojoAppContent() {
                                   </div>
                                 </>
                               )}
-
                               {/* VIEW B: LOCATIONS CATEGORY (Dudhsagar Waterfall Cards) */}
-                              {selectedSearchCategory === 'Locations' && (
+                              {canShow('Locations') && (
                                 <div>
                                   <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                     Locations
                                   </h2>
                                   <div className="space-y-3.5">
-                                    {locationListings.map((loc) => {
+                                    {resultGroups.Locations.map((loc) => {
                                       const isPicked = !!selectedLocationIds[loc.id];
                                       return (
                                         <div
@@ -5314,7 +5223,6 @@ function KhojoAppContent() {
                                               className="w-full h-full object-cover"
                                             />
                                           </div>
-
                                           <div className="p-3.5">
                                             <div className="flex items-start justify-between gap-2">
                                               <div>
@@ -5325,7 +5233,6 @@ function KhojoAppContent() {
                                                   {loc.address}
                                                 </p>
                                               </div>
-
                                               <div className="text-right">
                                                 <div className="flex items-center justify-end gap-0.5">
                                                   {[1, 2, 3, 4, 5].map((s) => (
@@ -5349,12 +5256,10 @@ function KhojoAppContent() {
                                                 </div>
                                               </div>
                                             </div>
-
                                             <div className="flex items-center justify-between mt-3">
                                               <span className="text-[11.5px] font-medium text-[#2D2E33]">
                                                 {loc.duration}
                                               </span>
-
                                               <div className="flex items-center gap-2">
                                                 <button
                                                   type="button"
@@ -5396,15 +5301,14 @@ function KhojoAppContent() {
                                   </div>
                                 </div>
                               )}
-
                               {/* VIEW C: PEOPLE CATEGORY (2x2 Portrait Grid with Connect Pills) */}
-                              {selectedSearchCategory === 'People' && (
+                              {canShow('People') && (
                                 <div>
                                   <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                     People
                                   </h2>
                                   <div className="grid grid-cols-2 gap-3">
-                                    {peopleSuggestions.map((person) => {
+                                    {resultGroups.People.map((person) => {
                                       const isConnected = !!connectedPeopleIds[person.id];
                                       return (
                                         <div
@@ -5422,7 +5326,6 @@ function KhojoAppContent() {
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                           />
                                           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-
                                           <div
                                             onClick={(e) => e.stopPropagation()}
                                             className="absolute inset-x-2.5 bottom-2.5 text-white"
@@ -5440,7 +5343,6 @@ function KhojoAppContent() {
                                             <p className="text-[10px] text-white/80 truncate mb-2.5">
                                               {person.handle}
                                             </p>
-
                                             <button
                                               type="button"
                                               onClick={() => {
@@ -5469,15 +5371,14 @@ function KhojoAppContent() {
                                   </div>
                                 </div>
                               )}
-
                               {/* VIEW D: CHALLENGES CATEGORY (2x2 Shield Badge Cards with Green Progress Bars) */}
-                              {selectedSearchCategory === 'Challenges' && (
+                              {canShow('Challenges') && (
                                 <div>
                                   <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                     Challenges
                                   </h2>
                                   <div className="grid grid-cols-2 gap-3">
-                                    {challengeCards.map((ch) => {
+                                    {resultGroups.Challenges.map((ch) => {
                                       const joined = !!joinedChallengeCards[ch.id];
                                       return (
                                         <div
@@ -5511,11 +5412,9 @@ function KhojoAppContent() {
                                               <ChallengeSingleShield variant={ch.shield} />
                                             </div>
                                           </div>
-
                                           <h3 className="text-[14px] font-bold text-[#141318] leading-tight">
                                             {ch.title}
                                           </h3>
-
                                           <div className="flex items-center justify-center gap-1 mt-1 mb-3">
                                             {ch.squadType === 'warriors' && (
                                               <span className="w-3.5 h-3.5 rounded-full border border-gray-200 flex items-center justify-center text-[7px] font-black text-[#C81E1E]">
@@ -5526,7 +5425,6 @@ function KhojoAppContent() {
                                               {ch.squad}
                                             </span>
                                           </div>
-
                                           {ch.isNew ? (
                                             <button
                                               type="button"
@@ -5565,18 +5463,17 @@ function KhojoAppContent() {
                                   </div>
                                 </div>
                               )}
-
                               {/* VIEW E: TRIPS CATEGORY */}
-                              {selectedSearchCategory === 'Trips' && (
+                              {canShow('Trips') && (
                                 <div>
                                   <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                     Trips
                                   </h2>
                                   <div className="space-y-3">
-                                    {quickPicksList.map((trip) => (
+                                    {resultGroups.Trips.map((trip) => (
                                       <div
                                         key={trip.id}
-                                        onClick={() => setActiveTab('trips')}
+                                  onClick={()=>planPick(trip)}
                                         className="relative h-40 rounded-2xl overflow-hidden shadow-sm cursor-pointer"
                                       >
                                         <img
@@ -5601,44 +5498,14 @@ function KhojoAppContent() {
                                   </div>
                                 </div>
                               )}
-
                               {/* VIEW F: SQUADS CATEGORY */}
-                              {selectedSearchCategory === 'Squads' && (
+                              {canShow('Squads') && (
                                 <div>
                                   <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                     Squads
                                   </h2>
                                   <div className="grid grid-cols-2 gap-3">
-                                    {[
-                                      {
-                                        id: 'sq1',
-                                        name: 'Panaroid\nPolaroid',
-                                        badgeText: 'New Trip Soon!',
-                                        image:
-                                          'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=500&q=80'
-                                      },
-                                      {
-                                        id: 'sq2',
-                                        name: 'Sunday\nSkaters',
-                                        badgeText: null,
-                                        image:
-                                          'https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e?auto=format&fit=crop&w=500&q=80'
-                                      },
-                                      {
-                                        id: 'sq3',
-                                        name: 'Weekend\nWarriors',
-                                        badgeText: null,
-                                        image:
-                                          'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=500&q=80'
-                                      },
-                                      {
-                                        id: 'sq4',
-                                        name: 'Food\nFanatics',
-                                        badgeText: '2 Trips Active',
-                                        image:
-                                          'https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=500&q=80'
-                                      }
-                                    ].map((sq) => {
+                              {matchingSquads.map((sq) => {
                                       const joined = !!joinedRegSquads[sq.id];
                                       return (
                                         <div
@@ -5690,36 +5557,14 @@ function KhojoAppContent() {
                                   </div>
                                 </div>
                               )}
-
                               {/* VIEW G: ACTIVITIES CATEGORY */}
-                              {selectedSearchCategory === 'Activities' && (
+                              {canShow('Activities') && (
                                 <div>
                                   <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                     Activities
                                   </h2>
                                   <div className="space-y-3.5">
-                                    {[
-                                      {
-                                        id: 'act-adult',
-                                        title: 'Paragliding - Adult',
-                                        host: 'Sky Paragliding',
-                                        price: '₹1200/',
-                                        duration: 'Duration: 2Hr',
-                                        limitedOffer: true,
-                                        image:
-                                          'https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&w=900&q=80'
-                                      },
-                                      {
-                                        id: 'act-kids',
-                                        title: 'Paragliding - Kids [8-15 years]',
-                                        host: 'Sky Paragliding',
-                                        price: '₹600/',
-                                        duration: 'Duration: 2Hr',
-                                        limitedOffer: false,
-                                        image:
-                                          'https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&w=900&q=80'
-                                      }
-                                    ].map((act) => {
+                              {matchingActivities.map((act) => {
                                       const isPicked = !!selectedActivities[act.id];
                                       return (
                                         <div
@@ -5775,7 +5620,6 @@ function KhojoAppContent() {
                                                 </div>
                                               </div>
                                             </div>
-
                                             <div className="flex items-center justify-between mt-3">
                                               <span className="text-[11.5px] font-medium text-[#2D2E33]">
                                                 {act.duration}
@@ -5832,12 +5676,11 @@ function KhojoAppContent() {
                                 <h2 className="px-4 text-[15px] font-bold text-[#141318] mb-2.5">
                                   Quick Picks
                                 </h2>
-
                                 <div className="flex items-center gap-3 overflow-x-auto px-4 pb-1 scrollbar-none">
                                   {quickPicksList.map((pick) => (
                                     <div
                                       key={pick.id}
-                                      onClick={() => setActiveTab('trips')}
+                              onClick={()=>planPick(pick)}
                                       className="relative w-[238px] h-[156px] rounded-2xl overflow-hidden shrink-0 shadow-sm cursor-pointer group"
                                     >
                                       <img
@@ -5846,11 +5689,9 @@ function KhojoAppContent() {
                                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                       />
                                       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/10" />
-
                                       <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-black/45 backdrop-blur-xs text-white text-[10px] font-medium">
                                         {pick.badge}
                                       </span>
-
                                       <div className="absolute bottom-3 left-3.5 right-3 text-white">
                                         <h3 className="text-[16px] font-bold leading-tight truncate">
                                           {pick.title}
@@ -5863,18 +5704,16 @@ function KhojoAppContent() {
                                   ))}
                                 </div>
                               </section>
-
                               {/* SECTION 2: BROWSE CATEGORIES (2x3 Colorful Gradient Cards) */}
                               <section className="px-4">
                                 <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                   Browse Categories
                                 </h2>
-
                                 <div className="grid grid-cols-2 gap-2.5">
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSearchQuery('Hyderabad');
+                                    setSearchQuery('');
                                       setSelectedSearchCategory('Trips');
                                     }}
                                     style={{
@@ -5905,11 +5744,10 @@ function KhojoAppContent() {
                                       />
                                     </svg>
                                   </button>
-
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSearchQuery('Hyderabad');
+                                    setSearchQuery('');
                                       setSelectedSearchCategory('Locations');
                                     }}
                                     style={{
@@ -5934,11 +5772,10 @@ function KhojoAppContent() {
                                       <rect x="14" y="58" width="43" height="16" />
                                     </svg>
                                   </button>
-
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSearchQuery('Rajesh');
+                                    setSearchQuery('');
                                       setSelectedSearchCategory('People');
                                     }}
                                     style={{
@@ -5959,11 +5796,10 @@ function KhojoAppContent() {
                                       <path d="M22 74C22 54 33 46 46 46C59 46 70 54 70 74H22Z" />
                                     </svg>
                                   </button>
-
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSearchQuery('Hyderabad');
+                                    setSearchQuery('');
                                       setSelectedSearchCategory('Squads');
                                     }}
                                     style={{
@@ -5986,11 +5822,10 @@ function KhojoAppContent() {
                                       <path d="M52 74C52 58 58 51 66 51C74 51 82 58 82 74H52Z" />
                                     </svg>
                                   </button>
-
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSearchQuery('Hyderabad');
+                                    setSearchQuery('');
                                       setSelectedSearchCategory('Activities');
                                     }}
                                     style={{
@@ -6019,11 +5854,10 @@ function KhojoAppContent() {
                                       <path d="M36 74C42 56 47 46 52 42C57 46 62 56 68 74" />
                                     </svg>
                                   </button>
-
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSearchQuery('Hyderabad');
+                                    setSearchQuery('');
                                       setSelectedSearchCategory('Challenges');
                                     }}
                                     style={{
@@ -6045,13 +5879,11 @@ function KhojoAppContent() {
                                   </button>
                                 </div>
                               </section>
-
                               {/* SECTION 3: PEOPLE YOU MAY KNOW */}
                               <section>
                                 <h2 className="px-4 text-[15px] font-bold text-[#141318] mb-2.5">
                                   People you may know
                                 </h2>
-
                                 <div className="flex items-center gap-2.5 overflow-x-auto px-4 pb-1 scrollbar-none">
                                   {peopleSuggestions.map((person) => {
                                     const isConnected = !!connectedPeopleIds[person.id];
@@ -6071,7 +5903,6 @@ function KhojoAppContent() {
                                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                         />
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-
                                         <div
                                           onClick={(e) => e.stopPropagation()}
                                           className="absolute inset-x-2 bottom-2 text-white"
@@ -6089,7 +5920,6 @@ function KhojoAppContent() {
                                           <div className="text-[8.5px] text-white/80 truncate mb-2">
                                             {person.handle}
                                           </div>
-
                                           <button
                                             type="button"
                                             onClick={() => {
@@ -6117,26 +5947,24 @@ function KhojoAppContent() {
                                   })}
                                 </div>
                               </section>
-
                               {/* SECTION 4: EXPLORE ASYMMETRIC BENTO GRID */}
                               <section className="px-4">
                                 <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                   Explore
                                 </h2>
-
                                 <div className="grid grid-cols-3 gap-2 mb-2">
                                   <div
                                     onClick={() =>
                                       setLightboxPhoto({
                                         city: 'Old Delhi Walk',
                                         caption: 'Captured by Rajesh Kumar (@RajeshPhotography)',
-                                        url: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=900&q=80'
+                                        url: 'photos/photo-1524492412937-b28074a5d7da.jpg'
                                       })
                                     }
                                     className="col-span-2 row-span-2 relative h-[214px] rounded-2xl overflow-hidden cursor-pointer group"
                                   >
                                     <img
-                                      src="https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=700&q=80"
+                                      src="photos/photo-1524492412937-b28074a5d7da.jpg"
                                       alt="Explore Featured"
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
@@ -6157,55 +5985,52 @@ function KhojoAppContent() {
                                       </div>
                                     </div>
                                   </div>
-
                                   <div
                                     onClick={() =>
                                       setLightboxPhoto({
                                         city: 'Varanasi Dusk',
                                         caption: 'Golden sunset silhouette on the Ganga',
-                                        url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80'
+                                        url: 'photos/photo-1500382017468-9049fed747ef.jpg'
                                       })
                                     }
                                     className="h-[103px] rounded-2xl overflow-hidden cursor-pointer group"
                                   >
                                     <img
-                                      src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=400&q=80"
+                                      src="photos/photo-1500382017468-9049fed747ef.jpg"
                                       alt="Explore Tile 2"
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
                                   </div>
-
                                   <div
                                     onClick={() =>
                                       setLightboxPhoto({
                                         city: 'Chennai Night Bridge',
                                         caption: 'Illuminated arch bridge at night',
-                                        url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=900&q=80'
+                                        url: 'photos/photo-1519501025264-65ba15a82390.jpg'
                                       })
                                     }
                                     className="h-[103px] rounded-2xl overflow-hidden cursor-pointer group"
                                   >
                                     <img
-                                      src="https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=400&q=80"
+                                      src="photos/photo-1519501025264-65ba15a82390.jpg"
                                       alt="Explore Tile 3"
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
                                   </div>
                                 </div>
-
                                 <div className="grid grid-cols-3 gap-2 mb-2">
                                   {[
                                     {
                                       city: 'Night Bridge',
-                                      url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=400&q=80'
+                                      url: 'photos/photo-1519501025264-65ba15a82390.jpg'
                                     },
                                     {
                                       city: 'Marina Sunrise',
-                                      url: 'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=400&q=80'
+                                      url: 'photos/photo-1505118380757-91f5f5632de0.jpg'
                                     },
                                     {
                                       city: 'Jaipur Dusk',
-                                      url: 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=400&q=80'
+                                      url: 'photos/photo-1495616811223-4d98c6e9c869.jpg'
                                     }
                                   ].map((tile, i) => (
                                     <div
@@ -6227,73 +6052,69 @@ function KhojoAppContent() {
                                     </div>
                                   ))}
                                 </div>
-
                                 <div className="grid grid-cols-3 gap-2 mb-2">
                                   <div
                                     onClick={() =>
                                       setLightboxPhoto({
                                         city: 'Architecture',
                                         caption: 'Urban geometry in New Delhi',
-                                        url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80'
+                                        url: 'photos/photo-1486406146926-c627a92ad1ab.jpg'
                                       })
                                     }
                                     className="h-[112px] rounded-2xl overflow-hidden cursor-pointer group"
                                   >
                                     <img
-                                      src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=400&q=80"
+                                      src="photos/photo-1486406146926-c627a92ad1ab.jpg"
                                       alt="Architecture"
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
                                   </div>
-
                                   <div
                                     onClick={() =>
                                       setLightboxPhoto({
                                         city: 'Chembarambakkam Lake',
                                         caption: 'Mountain reflection across calm waters',
-                                        url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80'
+                                        url: 'photos/photo-1506744038136-46273834b3fb.jpg'
                                       })
                                     }
                                     className="col-span-2 h-[112px] rounded-2xl overflow-hidden cursor-pointer group"
                                   >
                                     <img
-                                      src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=700&q=80"
+                                      src="photos/photo-1506744038136-46273834b3fb.jpg"
                                       alt="Mountain Lake"
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
                                   </div>
                                 </div>
-
                                 <div className="grid grid-cols-3 gap-2">
                                   <div
                                     onClick={() =>
                                       setLightboxPhoto({
                                         city: 'Goa Street Art',
                                         caption: 'Vibrant mural walls in Panjim',
-                                        url: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=800&q=80'
+                                        url: 'photos/photo-1579783902614-a3fb3927b6a5.jpg'
                                       })
                                     }
                                     className="h-[112px] rounded-2xl overflow-hidden cursor-pointer group"
                                   >
                                     <img
-                                      src="https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=400&q=80"
+                                      src="photos/photo-1579783902614-a3fb3927b6a5.jpg"
                                       alt="Street Mural"
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
                                   </div>
-
                                   <div
                                     onClick={() =>
                                       setLightboxPhoto({
                                         city: 'Himalayan Lake',
                                         caption: 'Captured by Rajesh Kumar (@RajeshPhotography)',
-                                        url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80'
+                                        url: 'photos/photo-1464822759023-fed622ff2c3b.jpg'
                                       })
                                     }
                                     className="col-span-2 relative h-[112px] rounded-2xl overflow-hidden cursor-pointer group"
                                   >
                                     <img
-                                      src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=700&q=80"
+                                      src="photos/photo-1464822759023-fed622ff2c3b.jpg"
                                       alt="Himalayan Reflection"
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
@@ -6321,7 +6142,6 @@ function KhojoAppContent() {
                         </div>
                       );
                     })()}
-
                   {/* TAB 3: EXPLORE SQUADS (Create Squad + Featured Squads Switcher + Bidholi Hills + Weekend Warriors & Himalayan Nomads Trips + Poll + Badge + AI Buddies + Sky Paragliding) */}
                   {activeTab === 'match' && (
                     <div className="space-y-3 pb-4">
@@ -6334,8 +6154,8 @@ function KhojoAppContent() {
                             setNewSquadDescription('');
                             setNewSquadTags([]);
                             setNewSquadPrivacy('Open To All');
-                            setNewSquadBannerUploaded(false);
-                            setNewSquadAvatarUploaded(false);
+                            setNewSquadBannerUploaded('');
+                            setNewSquadAvatarUploaded('');
                             setScreen('createSquad');
                           }}
                           style={{
@@ -6346,10 +6166,10 @@ function KhojoAppContent() {
                         >
                           Create Squad
                         </button>
-
                         {/* Featured Squad Pages Quick-Launch Row: Weekend Warriors & Himalayan Nomads */}
                         <div className="grid grid-cols-2 gap-2 pt-0.5">
                           {[
+                            ...Object.values(squadProfilesData).filter((s:any)=>s.id.startsWith('squad-')).map((s:any)=>({id:s.id,name:s.name,meta:'Your squad',badgeBg:'#F3E8FF',iconColor:'#4B1D8C'})),
                             {
                               id: 'weekend-warriors',
                               name: 'Weekend Warriors',
@@ -6402,7 +6222,6 @@ function KhojoAppContent() {
                           ))}
                         </div>
                       </div>
-
                       {/* 2. Squad Community Feed Post Card ("Bidholi Hills") */}
                       <article
                         onClick={() =>
@@ -6411,14 +6230,14 @@ function KhojoAppContent() {
                             author: 'Rajesh Kumar',
                             handle: '@RajeshPhotography',
                             avatar:
-                              'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80',
+                              'photos/photo-1506794778202-cad84cf45f1d.jpg',
                             location: 'Chennai',
                             time: 'Sept 14, 03:44PM',
                             title: 'Bidholi Hills',
                             caption:
                               'This has become my new favorite place in the world. Amazing mountain views',
                             image:
-                              'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80',
+                              'photos/photo-1506905925346-21bda4d32df4.jpg',
                             likes: 500
                           })
                         }
@@ -6435,7 +6254,7 @@ function KhojoAppContent() {
                             className="flex items-center gap-2.5"
                           >
                             <img
-                              src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80"
+                              src="photos/photo-1506794778202-cad84cf45f1d.jpg"
                               alt="Rajesh Kumar"
                               className="w-10 h-10 rounded-full object-cover"
                             />
@@ -6448,7 +6267,6 @@ function KhojoAppContent() {
                               </p>
                             </div>
                           </div>
-
                           <div className="text-right">
                             <div className="flex items-center justify-end gap-1 text-[11px] font-medium text-[#141318]">
                               <span>Chennai</span>
@@ -6459,7 +6277,6 @@ function KhojoAppContent() {
                             </span>
                           </div>
                         </div>
-
                         <div className="px-4 pb-2.5">
                           <h3 className="text-[16px] font-bold text-[#141318]">
                             Bidholi Hills
@@ -6469,10 +6286,9 @@ function KhojoAppContent() {
                             mountain views
                           </p>
                         </div>
-
                         <div className="relative h-[255px] w-full bg-gray-100">
                           <img
-                            src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80"
+                            src="photos/photo-1506905925346-21bda4d32df4.jpg"
                             alt="Bidholi Hills"
                             className="w-full h-full object-cover"
                           />
@@ -6484,7 +6300,7 @@ function KhojoAppContent() {
                                 city: 'Bidholi Hills',
                                 caption:
                                   'This has become my new favorite place in the world. Amazing mountain views',
-                                url: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80'
+                                url: 'photos/photo-1506905925346-21bda4d32df4.jpg'
                               });
                             }}
                             aria-label="Expand Bidholi Hills photo"
@@ -6493,7 +6309,6 @@ function KhojoAppContent() {
                             <Maximize2 className="w-3.5 h-3.5 stroke-[2.2]" />
                           </button>
                         </div>
-
                         <div
                           onClick={(e) => e.stopPropagation()}
                           className="px-4 py-2.5 flex items-center justify-between text-[#141318]"
@@ -6512,7 +6327,6 @@ function KhojoAppContent() {
                               <Heart className="w-4 h-4 fill-red-500 text-red-500" />
                               <span>{500 + (likedPosts.sqBidholi ? 1 : 0)}</span>
                             </button>
-
                             <button
                               type="button"
                               onClick={() => setScreen('chatThread')}
@@ -6522,10 +6336,9 @@ function KhojoAppContent() {
                               <span>50</span>
                             </button>
                           </div>
-
                           <button
                             type="button"
-                            onClick={() => showToast('Post shared!')}
+                            onClick={() => setShare('Check out this squad post on Khojo')}
                             aria-label="Share post"
                             className="text-[#141318] hover:text-[#F58220]"
                           >
@@ -6533,7 +6346,6 @@ function KhojoAppContent() {
                           </button>
                         </div>
                       </article>
-
                       {/* 3. Squad Trip Planning Hero Cards ("Weekend Warriors" & "Himalayan Nomads") */}
                       {squadTripPosts.map((sqTrip) => {
                         const isJoined = !!joinedSquadTrips[sqTrip.id];
@@ -6548,7 +6360,6 @@ function KhojoAppContent() {
                               className="w-full h-full object-cover"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-[#0B1736]/35 to-[#0B1736]/55" />
-
                             {/* Top Squad Attribution Bar (Tap to open Weekend Warriors or Himalayan Nomads Squad Page) */}
                             <div className="absolute top-3 inset-x-4 flex items-center justify-between text-white">
                               <div
@@ -6587,17 +6398,15 @@ function KhojoAppContent() {
                                   </div>
                                 </div>
                               </div>
-
                               <button
                                 type="button"
-                                onClick={() => showToast('Squad trip options')}
+                                onClick={() => setOptions('Squad trip')}
                                 aria-label="Squad trip menu"
                                 className="p-1 text-white/90 hover:text-white"
                               >
                                 <MoreVertical className="w-4 h-4" />
                               </button>
                             </div>
-
                             {/* Bottom Trip Details + Join Outlined CTA + Share */}
                             <div className="absolute bottom-3.5 inset-x-4 flex items-end justify-between gap-2 text-white">
                               <div>
@@ -6611,7 +6420,6 @@ function KhojoAppContent() {
                                   {sqTrip.duration}
                                 </div>
                               </div>
-
                               <div className="flex items-center gap-2.5 shrink-0">
                                 <button
                                   type="button"
@@ -6634,11 +6442,10 @@ function KhojoAppContent() {
                                 >
                                   {isJoined ? 'Joined ✓' : 'Join'}
                                 </button>
-
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    showToast(`Shared ${sqTrip.destination} squad trip!`)
+                                    setShare(sqTrip.squadName+' · '+sqTrip.destination)
                                   }
                                   aria-label="Share squad trip"
                                   className="p-1.5 text-white hover:text-[#F58220]"
@@ -6650,7 +6457,6 @@ function KhojoAppContent() {
                           </div>
                         );
                       })}
-
                       {/* 4. Squad Destination Poll Card ("Where to go for next trip?") */}
                       <article className="bg-white p-4 shadow-xs border-t border-b border-gray-100">
                         <div className="flex items-center justify-between mb-2.5">
@@ -6678,17 +6484,15 @@ function KhojoAppContent() {
                           </div>
                           <button
                             type="button"
-                            onClick={() => showToast('Poll options')}
+                            onClick={() => setOptions('Poll')}
                             className="p-1 text-gray-500 hover:text-[#141318]"
                           >
                             <MoreVertical className="w-4 h-4" />
                           </button>
                         </div>
-
                         <h3 className="text-[15.5px] font-semibold text-[#141318] mb-2.5">
                           Where to go for next trip?
                         </h3>
-
                         <div className="space-y-2">
                           {['Delhi', 'Ladakh', 'Chennai'].map((option) => {
                             const isPicked = quickPollChoice === option;
@@ -6714,12 +6518,10 @@ function KhojoAppContent() {
                             );
                           })}
                         </div>
-
                         <p className="text-[10.5px] text-[#6E717A] mt-2.5">
                           {quickPollTotal}/16 people voted
                         </p>
                       </article>
-
                       {/* 5. Squad Badge Achievement Banner ("Weekend Warriors • Rajesh earned a new badge • Big Walker") */}
                       <div className="relative h-[196px] w-full bg-[#1C2127] text-white overflow-hidden flex flex-col justify-between p-4">
                         {/* Radial Starburst Lines SVG */}
@@ -6742,7 +6544,6 @@ function KhojoAppContent() {
                           <line x1="120" y1="100" x2="20" y2="200" />
                           <line x1="120" y1="100" x2="0" y2="140" />
                         </svg>
-
                         {/* Top Squad Header */}
                         <div className="relative z-10 flex items-center justify-between">
                           <div
@@ -6775,10 +6576,8 @@ function KhojoAppContent() {
                               </div>
                             </div>
                           </div>
-
                           <MoreVertical className="w-4 h-4 text-white/85" />
                         </div>
-
                         {/* Center Shield + Badge Text */}
                         <div className="relative z-10 flex items-center justify-center gap-3.5 my-auto">
                           <div className="scale-110">
@@ -6793,7 +6592,6 @@ function KhojoAppContent() {
                             </div>
                           </div>
                         </div>
-
                         {/* Bottom Engagement Row */}
                         <div className="relative z-10 flex items-center justify-between text-white">
                           <div className="flex items-center gap-4">
@@ -6810,7 +6608,6 @@ function KhojoAppContent() {
                               <Heart className="w-4 h-4 fill-red-500 text-red-500" />
                               <span>{500 + (likedPosts.sqBadge ? 1 : 0)}</span>
                             </button>
-
                             <button
                               type="button"
                               onClick={() => setScreen('chatThread')}
@@ -6820,10 +6617,9 @@ function KhojoAppContent() {
                               <span>50</span>
                             </button>
                           </div>
-
                           <button
                             type="button"
-                            onClick={() => showToast('Badge milestone shared!')}
+                            onClick={() => setShare('Badge milestone on Khojo')}
                             aria-label="Share badge"
                             className="text-white hover:text-[#F58220]"
                           >
@@ -6831,7 +6627,6 @@ function KhojoAppContent() {
                           </button>
                         </div>
                       </div>
-
                       {/* 6. AI-Matched Travel Buddies Carousel (Squad Completion & Mutual Friends) */}
                       <div className="px-4 pt-1">
                         <div className="flex items-center justify-between mb-2.5">
@@ -6846,7 +6641,6 @@ function KhojoAppContent() {
                             40+ Signals
                           </button>
                         </div>
-
                         <div className="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none">
                           {squadAiBuddies.map((buddy) => {
                             const isConnected = !!connectedMatches[buddy.id];
@@ -6878,9 +6672,7 @@ function KhojoAppContent() {
                                     </svg>
                                   </div>
                                 )}
-
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-
                                 <span
                                   style={{
                                     backgroundColor: buddy.statusBg,
@@ -6890,7 +6682,6 @@ function KhojoAppContent() {
                                 >
                                   {buddy.statusLabel}
                                 </span>
-
                                 <div
                                   onClick={(e) => e.stopPropagation()}
                                   className="absolute inset-x-2.5 bottom-2.5 text-white"
@@ -6908,7 +6699,6 @@ function KhojoAppContent() {
                                   <p className="text-[9.5px] text-white/80 truncate">
                                     {buddy.handle}
                                   </p>
-
                                   {buddy.mutualText ? (
                                     <div className="flex items-center gap-1.5 mt-1.5">
                                       <img
@@ -6949,7 +6739,6 @@ function KhojoAppContent() {
                           })}
                         </div>
                       </div>
-
                       {/* 7. Squad Partner Offer Card ("Sky Paragliding • Summer Sky Offer!") */}
                       <article className="bg-white shadow-xs border-t border-b border-gray-100 overflow-hidden">
                         <div
@@ -7002,7 +6791,6 @@ function KhojoAppContent() {
                               </p>
                             </div>
                           </div>
-
                           <div className="text-right shrink-0">
                             <div className="flex items-center justify-end gap-1 text-[11px] font-medium text-[#141318]">
                               <span>Chandigarh</span>
@@ -7013,7 +6801,6 @@ function KhojoAppContent() {
                             </span>
                           </div>
                         </div>
-
                         <div
                           onClick={() => {
                             setBusinessSubTab('activities');
@@ -7029,7 +6816,6 @@ function KhojoAppContent() {
                             paragliding experience in Chandigarh
                           </p>
                         </div>
-
                         <div
                           onClick={() => {
                             setBusinessSubTab('activities');
@@ -7038,7 +6824,7 @@ function KhojoAppContent() {
                           className="relative h-44 w-full cursor-pointer overflow-hidden"
                         >
                           <img
-                            src="https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&w=900&q=80"
+                            src="photos/photo-1503220317375-aaad61436b1b.jpg"
                             alt="Sky Paragliding Chandigarh"
                             className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                           />
@@ -7046,7 +6832,6 @@ function KhojoAppContent() {
                             Limited Time Offer
                           </span>
                         </div>
-
                         <div className="px-4 pt-3 pb-2.5 border-b border-gray-100">
                           <div className="flex items-start justify-between gap-2">
                             <div>
@@ -7057,7 +6842,6 @@ function KhojoAppContent() {
                                 Sky Paragliding
                               </p>
                             </div>
-
                             <div className="text-right">
                               <div className="flex items-center justify-end gap-0.5">
                                 {[1, 2, 3, 4].map((s) => (
@@ -7078,12 +6862,10 @@ function KhojoAppContent() {
                               </div>
                             </div>
                           </div>
-
                           <div className="flex items-center justify-between mt-2.5">
                             <span className="text-[11.5px] font-medium text-[#2D2E33]">
                               Duration: 2Hr
                             </span>
-
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
@@ -7095,7 +6877,6 @@ function KhojoAppContent() {
                               >
                                 Reviews
                               </button>
-
                               <button
                                 type="button"
                                 onClick={() => {
@@ -7122,7 +6903,6 @@ function KhojoAppContent() {
                             </div>
                           </div>
                         </div>
-
                         <div className="px-4 py-2.5 flex items-center justify-between text-[#141318]">
                           <div className="flex items-center gap-4">
                             <button
@@ -7138,7 +6918,6 @@ function KhojoAppContent() {
                               <Heart className="w-4 h-4 fill-red-500 text-red-500" />
                               <span>{500 + (likedPosts.sqBizOffer ? 1 : 0)}</span>
                             </button>
-
                             <button
                               type="button"
                               onClick={() => {
@@ -7151,10 +6930,9 @@ function KhojoAppContent() {
                               <span>50</span>
                             </button>
                           </div>
-
                           <button
                             type="button"
-                            onClick={() => showToast('Offer shared with squad!')}
+                            onClick={() => setShare('Khojo squad offer')}
                             aria-label="Share offer"
                             className="text-[#141318] hover:text-[#F58220]"
                           >
@@ -7164,7 +6942,6 @@ function KhojoAppContent() {
                       </article>
                     </div>
                   )}
-
                   {/* TAB 4: CHALLENGES (Flag Icon Beside Squads in Navigation Bar) */}
                   {activeTab === 'eco' && (
                     <div className="bg-white px-4 pt-3.5 pb-6 space-y-4 min-h-full">
@@ -7190,13 +6967,11 @@ function KhojoAppContent() {
                       >
                         Create Challenge
                       </button>
-
                       {/* Upcoming Challenges Card ("Big Walker • Weekend Warriors • 35,000/50,000") */}
                       <section>
                         <h2 className="text-[14.5px] font-bold text-[#141318] mb-2.5">
                           Upcoming Challenges
                         </h2>
-
                         <div
                           onClick={() => {
                             setSelectedChallengeDetail({
@@ -7223,10 +6998,9 @@ function KhojoAppContent() {
                             <path d="M58 0C34 24 34 56 58 80" />
                             <path d="M76 0C48 26 48 54 76 80" />
                           </svg>
-
                           <div className="relative w-16 h-16 shrink-0">
                             <img
-                              src="https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=300&q=80"
+                              src="photos/photo-1579783902614-a3fb3927b6a5.jpg"
                               alt="Big Walker"
                               className="w-full h-full rounded-xl object-cover"
                             />
@@ -7234,7 +7008,6 @@ function KhojoAppContent() {
                               <ChallengeSingleShield variant="green" />
                             </div>
                           </div>
-
                           <div className="relative z-10 flex-1 min-w-0">
                             <h3 className="text-[15.5px] font-bold text-[#141318] leading-tight">
                               Big Walker
@@ -7254,7 +7027,6 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       </section>
-
                       {/* Horizontal Filter Pills ("Khojo Challenges", "Weekend Warriors", "Sunday Skaters") */}
                       <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none">
                         {[
@@ -7290,7 +7062,6 @@ function KhojoAppContent() {
                           );
                         })}
                       </div>
-
                       {/* 2x2 Grid of Global & Squad Challenges */}
                       <div className="grid grid-cols-2 gap-3">
                         {ecoChallengesList.map((ch) => {
@@ -7321,11 +7092,9 @@ function KhojoAppContent() {
                                   <ChallengeSingleShield variant={ch.shield} />
                                 </div>
                               </div>
-
                               <h3 className="text-[13.5px] font-bold text-[#141318] leading-tight whitespace-pre-line">
                                 {ch.cardTitle}
                               </h3>
-
                               <div className="flex items-center justify-center gap-1 mt-1 mb-2.5">
                                 <span className="w-3.5 h-3.5 rounded-full border border-gray-200 flex items-center justify-center text-[7px] font-black text-[#C81E1E]">
                                   W
@@ -7334,7 +7103,6 @@ function KhojoAppContent() {
                                   {ch.squad}
                                 </span>
                               </div>
-
                               <div className="w-full px-1">
                                 <div className="w-full h-1.5 rounded-full bg-gray-200 overflow-hidden">
                                   <div
@@ -7358,7 +7126,6 @@ function KhojoAppContent() {
                       </div>
                     </div>
                   )}
-
                   {/* TAB 5: MY TRIPS (Beside Challenge Icon in Navigation Bar) */}
                   {activeTab === 'trips' &&
                     (() => {
@@ -7369,13 +7136,12 @@ function KhojoAppContent() {
                       const filteredPrevTrips = myPreviousTripsList.filter(
                         (t) => t.year === myTripsYear
                       );
-
                       return (
                         <div className="bg-white px-4 pt-3.5 pb-6 space-y-4 min-h-full">
                           {/* Full-Width Saffron "Create Trip" CTA Button */}
                           <button
                             type="button"
-                            onClick={() => setShowCreateTripModal(true)}
+                            onClick={() => {setDraftId(null);setShowCreateTripModal(true)}}
                             style={{
                               background:
                                 'linear-gradient(90deg, #F58220 0%, #EA5B0C 100%)'
@@ -7384,19 +7150,13 @@ function KhojoAppContent() {
                           >
                             Create Trip
                           </button>
-
                           {/* SECTION 1: UPCOMING TRIPS CAROUSEL */}
                           <section>
                             <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                               Upcoming Trips
                             </h2>
-
                             <div
-                              onClick={() =>
-                                setMyUpcomingIndex(
-                                  (myUpcomingIndex + 1) % myUpcomingTripsList.length
-                                )
-                              }
+                            onClick={()=>openTrip(activeUpcoming)}
                               className="relative h-[168px] rounded-2xl overflow-hidden shadow-sm cursor-pointer group"
                             >
                               <img
@@ -7405,12 +7165,10 @@ function KhojoAppContent() {
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/15" />
-
                               {/* Top-Left Mint Status Pill ("Draft") */}
                               <span className="absolute top-3 left-3 px-3 py-0.5 rounded-md bg-[#C8E6C9]/95 text-[#1B5E20] text-[10px] font-semibold shadow-2xs">
                                 {activeUpcoming.status}
                               </span>
-
                               {/* Bottom Trip Details Overlay */}
                               <div className="absolute inset-x-3.5 bottom-2.5 text-white">
                                 <div className="flex items-center gap-1 text-[10px] text-white/90">
@@ -7419,11 +7177,9 @@ function KhojoAppContent() {
                                     {activeUpcoming.location}
                                   </span>
                                 </div>
-
                                 <h3 className="text-[16.5px] font-extrabold leading-tight mt-0.5">
                                   {activeUpcoming.title}
                                 </h3>
-
                                 {/* Outlined Tag Pills */}
                                 <div className="flex items-center gap-1.5 mt-1">
                                   {activeUpcoming.tags.map((tag) => (
@@ -7435,14 +7191,12 @@ function KhojoAppContent() {
                                     </span>
                                   ))}
                                 </div>
-
                                 {/* Bottom Date Range + Duration + Timestamp & Double Check */}
                                 <div className="flex items-center justify-between mt-1.5 text-[9.5px] text-white/85">
                                   <div className="flex items-center gap-2.5">
                                     <span>{activeUpcoming.dateRange}</span>
                                     <span>{activeUpcoming.duration}</span>
                                   </div>
-
                                   <span className="flex items-center gap-0.5 shrink-0">
                                     <span>{activeUpcoming.time}</span>
                                     <DoubleCheckIcon className="w-3 h-3 text-white/90" />
@@ -7450,7 +7204,6 @@ function KhojoAppContent() {
                                 </div>
                               </div>
                             </div>
-
                             {/* Carousel Pagination Dots */}
                             <div className="flex items-center justify-center gap-1.5 mt-2.5">
                               {myUpcomingTripsList.map((trip, i) => (
@@ -7468,14 +7221,12 @@ function KhojoAppContent() {
                               ))}
                             </div>
                           </section>
-
                           {/* SECTION 2: PREVIOUS TRIPS + YEAR 2025 DROPDOWN */}
                           <section className="space-y-3">
                             <div className="flex items-center justify-between">
                               <h2 className="text-[15px] font-bold text-[#141318]">
                                 Previous Trips
                               </h2>
-
                               <select
                                 value={myTripsYear}
                                 onChange={(e) => setMyTripsYear(e.target.value)}
@@ -7486,7 +7237,6 @@ function KhojoAppContent() {
                                 <option value="2024">2024</option>
                               </select>
                             </div>
-
                             <div className="space-y-3">
                               {filteredPrevTrips.map((prevTrip) => (
                                 <div
@@ -7506,7 +7256,6 @@ function KhojoAppContent() {
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                   />
                                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-
                                   <div className="absolute inset-x-3.5 bottom-2.5 text-white">
                                     <div className="flex items-center gap-1 text-[10px] text-white/90">
                                       <MapPin className="w-3 h-3 fill-white text-[#141318] shrink-0" />
@@ -7514,11 +7263,9 @@ function KhojoAppContent() {
                                         {prevTrip.location}
                                       </span>
                                     </div>
-
                                     <h3 className="text-[16.5px] font-extrabold leading-tight mt-0.5">
                                       {prevTrip.title}
                                     </h3>
-
                                     <div className="flex items-center gap-1.5 mt-1">
                                       {prevTrip.tags.map((tag) => (
                                         <span
@@ -7529,13 +7276,11 @@ function KhojoAppContent() {
                                         </span>
                                       ))}
                                     </div>
-
                                     <div className="flex items-center justify-between mt-1.5 text-[9.5px] text-white/85">
                                       <div className="flex items-center gap-2.5">
                                         <span>{prevTrip.dateRange}</span>
                                         <span>{prevTrip.duration}</span>
                                       </div>
-
                                       <span className="flex items-center gap-0.5 shrink-0">
                                         <span>{prevTrip.time}</span>
                                         <DoubleCheckIcon className="w-3 h-3 text-white/90" />
@@ -7550,7 +7295,6 @@ function KhojoAppContent() {
                       );
                     })()}
                 </div>
-
                 {/* Create Trip Selection Modal ("Quick Trip" vs "Custom Trip") */}
                 {showCreateTripModal && (
                   <div
@@ -7564,7 +7308,6 @@ function KhojoAppContent() {
                       <h3 className="text-[15.5px] font-bold text-[#141318] text-center pt-0.5 pb-1">
                         Create Trip
                       </h3>
-
                       {/* Option 1: Quick Trip (Saffron Orange Gradient Card with Lightning Icon) */}
                       <button
                         type="button"
@@ -7603,7 +7346,6 @@ function KhojoAppContent() {
                           </p>
                         </div>
                       </button>
-
                       {/* Option 2: Custom Trip (White Outlined Card with Wrench Icon) */}
                       <button
                         type="button"
@@ -7641,22 +7383,20 @@ function KhojoAppContent() {
                     </div>
                   </div>
                 )}
-
                 {/* Floating Orange "+" Action Button */}
                 <button
                   type="button"
-                  onClick={() => setScreen('createPost')}
-                  aria-label="Create Post or Story"
+                  onClick={() => {setStoryMode(false);setScreen('createPost')}}
+                  aria-label="Create a post"
                   style={{
                     background: 'linear-gradient(135deg, #F58220 0%, #EA5B0C 100%)'
                   }}
-                  className="absolute right-4 bottom-[88px] z-30 w-12 h-12 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
+                  className="k-add absolute right-4 bottom-[74px] z-30 w-12 h-12 rounded-full text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
                 >
                   <Plus className="w-6 h-6 stroke-[2.6]" />
                 </button>
-
                 {/* Bottom 5-Tab Rounded Pill Navigation Bar */}
-                <div className="absolute bottom-6 inset-x-3 z-30">
+                <div className="k-nav absolute bottom-4 inset-x-3 z-30">
                   <div className="bg-white rounded-full px-5 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.14)] border border-gray-100 flex items-center justify-between">
                     {[
                       { id: 'home', icon: Home, label: 'Home' },
@@ -7688,7 +7428,6 @@ function KhojoAppContent() {
                     })}
                   </div>
                 </div>
-
                 {/* Selected Post / Feed Detail & Quick Actions Overlay */}
                 {selectedFeedPost &&
                   (() => {
@@ -7726,7 +7465,6 @@ function KhojoAppContent() {
                                 </p>
                               </div>
                             </div>
-
                             <div className="text-right shrink-0">
                               <div className="flex items-center justify-end gap-1 text-[11.5px] font-medium text-[#141318]">
                                 <span>{selectedFeedPost.location.split(',')[0]}</span>
@@ -7737,7 +7475,6 @@ function KhojoAppContent() {
                               </span>
                             </div>
                           </div>
-
                           {/* Post Title & Description */}
                           <div className="px-4 pb-3">
                             <h3 className="text-[16px] font-bold text-[#141318] leading-snug">
@@ -7747,11 +7484,10 @@ function KhojoAppContent() {
                               {selectedFeedPost.caption}
                             </p>
                           </div>
-
                           {/* Large Post Image + Bottom-Right Fullscreen Expand Button */}
                           <div className="relative w-full h-[270px] bg-gray-100">
                             <img
-                              src={selectedFeedPost.image}
+                              src={selectedFeedPost.image} style={{filter:selectedFeedPost.looks?.[0]}}
                               alt={selectedFeedPost.title}
                               className="w-full h-full object-cover"
                             />
@@ -7761,7 +7497,7 @@ function KhojoAppContent() {
                                 setLightboxPhoto({
                                   city: selectedFeedPost.title,
                                   caption: selectedFeedPost.caption,
-                                  url: selectedFeedPost.image
+                                  url: selectedFeedPost.image, filter:selectedFeedPost.looks?.[0]
                                 });
                                 setSelectedFeedPost(null);
                               }}
@@ -7772,7 +7508,6 @@ function KhojoAppContent() {
                             </button>
                           </div>
                         </div>
-
                         {/* 4-Option Context Menu Card */}
                         <div
                           onClick={(e) => e.stopPropagation()}
@@ -7781,11 +7516,7 @@ function KhojoAppContent() {
                           <button
                             type="button"
                             onClick={() => {
-                              setLikedPosts((prev) => ({
-                                ...prev,
-                                [selectedFeedPost.id]: !prev[selectedFeedPost.id]
-                              }));
-                              showToast(isPostLiked ? 'Unliked post' : 'Liked post!');
+                              like(selectedFeedPost);
                               setSelectedFeedPost(null);
                             }}
                             className="w-full px-4 py-3 flex items-center gap-3 text-left text-[12.5px] font-medium text-[#2D2E33] hover:bg-gray-50"
@@ -7799,11 +7530,10 @@ function KhojoAppContent() {
                             />
                             <span>{isPostLiked ? 'Liked' : 'Like'}</span>
                           </button>
-
                           <button
                             type="button"
                             onClick={() => {
-                              showToast('Post link copied to share!');
+                              setShare([selectedFeedPost.title,selectedFeedPost.caption].filter(Boolean).join(' · ')||'Travel post by '+selectedFeedPost.author);
                               setSelectedFeedPost(null);
                             }}
                             className="w-full px-4 py-3 flex items-center gap-3 text-left text-[12.5px] font-medium text-[#2D2E33] hover:bg-gray-50"
@@ -7811,7 +7541,6 @@ function KhojoAppContent() {
                             <Share2 className="w-4 h-4 text-[#141318]" />
                             <span>Share</span>
                           </button>
-
                           <button
                             type="button"
                             onClick={() => {
@@ -7826,11 +7555,10 @@ function KhojoAppContent() {
                             <X className="w-4 h-4 text-[#141318]" />
                             <span>Don&apos;t Recommend</span>
                           </button>
-
                           <button
                             type="button"
                             onClick={() => {
-                              showToast('Report submitted for review');
+                              showToast('Report recorded in this demo');
                               setSelectedFeedPost(null);
                             }}
                             className="w-full px-4 py-3 flex items-center gap-3 text-left text-[12.5px] font-medium text-[#2D2E33] hover:bg-gray-50"
@@ -7842,7 +7570,6 @@ function KhojoAppContent() {
                       </div>
                     );
                   })()}
-
                 {/* Fullscreen Photo Lightbox inside Home */}
                 {lightboxPhoto && (
                   <div
@@ -7859,7 +7586,7 @@ function KhojoAppContent() {
                       </button>
                     </div>
                     <img
-                      src={lightboxPhoto.url}
+                      src={lightboxPhoto.url} style={{filter:lightboxPhoto.filter}}
                       alt={lightboxPhoto.caption}
                       className="w-full max-h-[65%] object-contain rounded-xl"
                     />
@@ -7868,58 +7595,8 @@ function KhojoAppContent() {
                     </p>
                   </div>
                 )}
-
-                {/* Fullscreen Story Viewer Overlay */}
-                {activeStory && (
-                  <div
-                    onClick={() => setActiveStory(null)}
-                    className="absolute inset-0 z-50 bg-black flex flex-col justify-between p-4 pt-11 text-white"
-                  >
-                    <img
-                      src={activeStory.photo}
-                      alt={activeStory.name}
-                      className="absolute inset-0 w-full h-full object-cover opacity-85"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-transparent to-black/80" />
-
-                    <div className="relative z-10 space-y-2.5">
-                      <div className="w-full h-1 rounded-full bg-white/30 overflow-hidden">
-                        <div className="w-2/3 h-full bg-[#F58220] rounded-full" />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <img
-                            src={activeStory.avatar}
-                            alt={activeStory.name}
-                            className="w-9 h-9 rounded-full object-cover border border-white"
-                          />
-                          <div>
-                            <div className="text-xs font-bold">{activeStory.name}</div>
-                            <div className="text-[10px] text-white/80">
-                              {activeStory.location}
-                            </div>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveStory(null)}
-                          className="w-8 h-8 rounded-full bg-black/40 flex items-center justify-center"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="relative z-10 pb-4">
-                      <p className="text-xs text-white/95 leading-relaxed bg-black/40 backdrop-blur-xs rounded-xl p-3">
-                        {activeStory.caption}
-                      </p>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5M: QUICK TRIP / CUSTOM TRIP PLANNER SCREEN
             ============================================================ */}
@@ -7935,7 +7612,6 @@ function KhojoAppContent() {
                   }
                   return Math.min(100, 72 + ((val - 60000) / 140000) * 28);
                 };
-
                 const sliderPctToBudget = (pct) => {
                   if (pct <= 48) {
                     return Math.round((2000 + (pct / 48) * 18000) / 500) * 500;
@@ -7945,50 +7621,8 @@ function KhojoAppContent() {
                   }
                   return Math.round((60000 + ((pct - 72) / 28) * 140000) / 5000) * 5000;
                 };
-
                 const currentSliderPct = budgetToSliderPct(qtBudget);
-
-                const handleSaveQuickTrip = (statusLabel) => {
-                  const dest = qtTravelTo.trim() || 'Manali, Himachal Pradesh';
-                  const titleName = qtTravelTo.trim()
-                    ? `${qtTravelTo.trim().split(',')[0]} Escape`
-                    : 'Manali Moments';
-                  const dateRangeStr =
-                    qtStartDate.trim() && qtEndDate.trim()
-                      ? `${qtStartDate.trim()} - ${qtEndDate.trim()}`
-                      : '13 Jul 2025 - 17 Jul 2025';
-                  setMyUpcomingTripsList((prev) => [
-                    {
-                      id: `mytrip-qt-${Date.now()}`,
-                      status: statusLabel,
-                      location: dest,
-                      title: titleName,
-                      tags: ['Adventure', 'Nature'],
-                      dateRange: dateRangeStr,
-                      duration: '3D/2N',
-                      time: '03:00PM',
-                      image:
-                        'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80'
-                    },
-                    ...prev
-                  ]);
-                  setMyUpcomingIndex(0);
-                  if (statusLabel === 'Draft') {
-                    setActiveTab('trips');
-                    setScreen('home');
-                    showToast(`"${titleName}" saved as Draft!`);
-                  } else {
-                    setSummaryTripTitle(
-                      qtTravelTo.trim()
-                        ? `Trip to ${qtTravelTo.trim().split(',')[0]}`
-                        : 'Trip to Rishikesh'
-                    );
-                    setSummaryViewMode('list');
-                    setSummaryDayTab(0);
-                    setScreen('tripSummary');
-                  }
-                };
-
+                const handleSaveQuickTrip=status=>savePlan('quick',status)
                 return (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                     {/* Royal Purple Header */}
@@ -8017,7 +7651,6 @@ function KhojoAppContent() {
                           strokeWidth="2"
                         />
                       </svg>
-
                       <button
                         type="button"
                         onClick={() => setShowQuickTripExitModal(true)}
@@ -8026,12 +7659,10 @@ function KhojoAppContent() {
                       >
                         <ChevronLeft className="w-6 h-6 stroke-[2.4]" />
                       </button>
-
                       <h1 className="relative z-10 text-[20px] font-bold tracking-tight">
                         {quickTripMode === 'quick' ? 'Quick Trip' : 'Custom Trip'}
                       </h1>
                     </div>
-
                     {/* Scrollable Form Body */}
                     <div className="flex-1 overflow-y-auto px-4 pt-4 pb-8 space-y-5 scrollbar-none">
                       {/* "Want More Control?" Banner Card */}
@@ -8041,13 +7672,14 @@ function KhojoAppContent() {
                             Want More Control?
                           </h2>
                           <p className="text-[11px] text-[#6E717A] mt-0.5 mb-3">
-                            Try out the Custom Planner to Build your perfect journey.
+                            Choose your own stops, activities and stays.
                           </p>
                           <button
                             type="button"
                             onClick={() => {
                               setCustomTripStep(1);
                               setShowQuickTripExitModal(false);
+                              setCtStartFrom(qtStartFrom);setCtTravelTo(qtTravelTo);setCtStartDate(qtStartDate);setCtEndDate(qtEndDate);setCtGroupAny(qtGroupAny);setCtGroupSize(qtGroupSize);setCtGroupStatus(qtGroupStatus);setCtBudget(qtBudget)
                               setScreen('customTrip');
                             }}
                             className="w-full py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-[12.5px] font-medium text-[#8E9099]"
@@ -8056,13 +7688,11 @@ function KhojoAppContent() {
                           </button>
                         </div>
                       )}
-
                       {/* Trip Details Heading */}
                       <div className="space-y-4">
                         <h2 className="text-[17.5px] font-extrabold text-[#141318]">
                           Trip Details
                         </h2>
-
                         {/* 1. LOCATION */}
                         <div>
                           <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2">
@@ -8085,7 +7715,6 @@ function KhojoAppContent() {
                             />
                           </div>
                         </div>
-
                         {/* 2. DURATION */}
                         <div>
                           <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2">
@@ -8094,34 +7723,29 @@ function KhojoAppContent() {
                           <div className="grid grid-cols-2 gap-2.5">
                             <div className="flex items-center justify-between px-3.5 py-3 rounded-xl border border-gray-200 bg-white focus-within:border-[#F58220]">
                               <input
-                                type="text"
+                              type="date" aria-label="Start date"
                                 value={qtStartDate}
                                 onChange={(e) => setQtStartDate(e.target.value)}
                                 placeholder="Start Date"
                                 className="w-full bg-transparent text-[13px] text-[#141318] placeholder-[#8E9099] focus:outline-none"
                               />
-                              <Calendar className="w-4 h-4 text-[#6E717A] shrink-0 ml-1" />
                             </div>
-
                             <div className="flex items-center justify-between px-3.5 py-3 rounded-xl border border-gray-200 bg-white focus-within:border-[#F58220]">
                               <input
-                                type="text"
+                              type="date" aria-label="End date" min={qtStartDate}
                                 value={qtEndDate}
                                 onChange={(e) => setQtEndDate(e.target.value)}
                                 placeholder="End Date"
                                 className="w-full bg-transparent text-[13px] text-[#141318] placeholder-[#8E9099] focus:outline-none"
                               />
-                              <Calendar className="w-4 h-4 text-[#6E717A] shrink-0 ml-1" />
                             </div>
                           </div>
                         </div>
-
                         {/* 3. GROUP STATUS (Private / Public Segmented Pill Toggle) */}
                         <div className="flex items-center justify-between gap-3 pt-1">
                           <span className="text-[13.5px] font-bold text-[#3B3C42]">
                             Group status
                           </span>
-
                           <div className="grid grid-cols-2 bg-[#F4F4F6] p-1 rounded-full w-48 shrink-0">
                             {['Private', 'Public'].map((statusOpt) => {
                               const isSelected = qtGroupStatus === statusOpt;
@@ -8142,13 +7766,11 @@ function KhojoAppContent() {
                             })}
                           </div>
                         </div>
-
                         {/* 4. GROUP SIZE (- 2 + Any) */}
                         <div className="flex items-center justify-between gap-2 pt-1">
                           <span className="text-[13.5px] font-bold text-[#3B3C42]">
                             Group size
                           </span>
-
                           <div className="flex items-center gap-2.5">
                             <button
                               type="button"
@@ -8161,11 +7783,9 @@ function KhojoAppContent() {
                             >
                               −
                             </button>
-
                             <span className="min-w-[20px] text-center text-[13.5px] font-semibold text-[#141318]">
                               {qtGroupAny ? '∞' : qtGroupSize}
                             </span>
-
                             <button
                               type="button"
                               onClick={() => {
@@ -8177,7 +7797,6 @@ function KhojoAppContent() {
                             >
                               +
                             </button>
-
                             <button
                               type="button"
                               onClick={() => setQtGroupAny(!qtGroupAny)}
@@ -8191,13 +7810,11 @@ function KhojoAppContent() {
                             </button>
                           </div>
                         </div>
-
                         {/* 5. TOTAL BUDGET (PER HEAD) + INTERACTIVE SLIDER */}
                         <div className="pt-1">
                           <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2">
                             Total Budget (Per Head)
                           </label>
-
                           <div className="px-3.5 py-3 rounded-xl border border-gray-200 bg-white flex items-center">
                             <span className="text-[13.5px] font-medium text-[#141318] mr-0.5">
                               ₹
@@ -8219,7 +7836,6 @@ function KhojoAppContent() {
                               className="w-full bg-transparent text-[13.5px] font-medium text-[#141318] focus:outline-none"
                             />
                           </div>
-
                           {/* Custom Orange-Track Range Slider with Purple-Ringed Thumb */}
                           <div className="mt-4 px-1">
                             <div className="relative h-6 flex items-center">
@@ -8230,7 +7846,6 @@ function KhojoAppContent() {
                                   className="h-full bg-[#F27D24] rounded-full"
                                 />
                               </div>
-
                               {/* Invisible Native Range Input for Smooth Drag & Touch */}
                               <input
                                 type="range"
@@ -8245,7 +7860,6 @@ function KhojoAppContent() {
                                 aria-label="Total Budget Per Head"
                                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
                               />
-
                               {/* Custom White Thumb with Royal Purple Ring */}
                               <div
                                 style={{
@@ -8254,7 +7868,6 @@ function KhojoAppContent() {
                                 className="absolute w-[22px] h-[22px] rounded-full bg-white border-[2.5px] border-[#4B1D8C] shadow pointer-events-none z-10"
                               />
                             </div>
-
                             {/* Tick Markers: 2K, 20K, 60K Recommended, 2L */}
                             <div className="relative flex items-start justify-between text-[10px] text-[#555761] mt-1">
                               <div className="flex flex-col items-center">
@@ -8263,14 +7876,12 @@ function KhojoAppContent() {
                                 </span>
                                 <span className="mt-0.5">2K</span>
                               </div>
-
                               <div className="flex flex-col items-center ml-12">
                                 <span className="text-[7px] text-gray-300 leading-none">
                                   ▲
                                 </span>
                                 <span className="mt-0.5">20K</span>
                               </div>
-
                               <div className="flex flex-col items-center">
                                 <span className="text-[7px] text-[#F27D24] leading-none">
                                   ▲
@@ -8282,7 +7893,6 @@ function KhojoAppContent() {
                                   Recommended
                                 </span>
                               </div>
-
                               <div className="flex flex-col items-center">
                                 <span className="text-[7px] text-gray-300 leading-none">
                                   ▲
@@ -8293,7 +7903,6 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       </div>
-
                       {/* Bottom Buttons: "Save as Draft" + Saffron "Next" */}
                       <div className="pt-3 space-y-2.5">
                         <button
@@ -8303,7 +7912,6 @@ function KhojoAppContent() {
                         >
                           Save as Draft
                         </button>
-
                         <button
                           type="button"
                           onClick={() => handleSaveQuickTrip('Confirmed')}
@@ -8317,7 +7925,6 @@ function KhojoAppContent() {
                         </button>
                       </div>
                     </div>
-
                     {/* Exit Confirmation Dialog: "Save current trip before going to homepage?" */}
                     {showQuickTripExitModal && (
                       <div
@@ -8333,7 +7940,6 @@ function KhojoAppContent() {
                             <br />
                             homepage?
                           </h3>
-
                           <div className="grid grid-cols-2 gap-2.5">
                             <button
                               type="button"
@@ -8349,7 +7955,6 @@ function KhojoAppContent() {
                             >
                               Save as Draft
                             </button>
-
                             <button
                               type="button"
                               onClick={() => {
@@ -8368,59 +7973,12 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
             {/* ============================================================
                 SCREEN 5N: CUSTOM TRIP MULTI-STEP PLANNER SCREEN
             ============================================================ */}
             {screen === 'customTrip' &&
               (() => {
-                const handleSaveCustomTrip = (statusLabel) => {
-                  const dest = ctTravelTo.trim() || 'Ujjain, Madhya Pradesh';
-                  const titleName =
-                    ctTripName.trim() ||
-                    (ctTravelTo.trim()
-                      ? `${ctTravelTo.trim().split(',')[0]} Trail`
-                      : 'Unraveling Ujjain');
-                  const dateRangeStr =
-                    ctStartDate.trim() && ctEndDate.trim()
-                      ? `${ctStartDate.trim()} - ${ctEndDate.trim()}`
-                      : '13 Jul 2025 - 17 Jul 2025';
-                  setMyUpcomingTripsList((prev) => [
-                    {
-                      id: `mytrip-ct-${Date.now()}`,
-                      status: statusLabel,
-                      location: dest,
-                      title: titleName,
-                      tags:
-                        ctSelectedThemes.length > 0
-                          ? ctSelectedThemes.slice(0, 2)
-                          : ['Adventure', 'Nature'],
-                      dateRange: dateRangeStr,
-                      duration: '4D/3N',
-                      time: '03:00PM',
-                      image:
-                        'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=900&q=80'
-                    },
-                    ...prev
-                  ]);
-                  setMyUpcomingIndex(0);
-                  setCtSlideProgress(0);
-                  if (statusLabel === 'Draft') {
-                    setActiveTab('trips');
-                    setScreen('home');
-                    showToast(`"${titleName}" saved as Draft!`);
-                  } else {
-                    setSummaryTripTitle(
-                      ctTravelTo.trim()
-                        ? `Trip to ${ctTravelTo.trim().split(',')[0]}`
-                        : 'Trip to Rishikesh'
-                    );
-                    setSummaryViewMode('list');
-                    setSummaryDayTab(0);
-                    setScreen('tripSummary');
-                  }
-                };
-
+                const handleSaveCustomTrip=status=>savePlan('custom',status)
                 const budgetToSliderPct = (val) => {
                   if (val <= 20000) {
                     return Math.max(0, Math.min(48, ((val - 2000) / 18000) * 48));
@@ -8430,7 +7988,6 @@ function KhojoAppContent() {
                   }
                   return Math.min(100, 72 + ((val - 60000) / 140000) * 28);
                 };
-
                 const sliderPctToBudget = (pct) => {
                   if (pct <= 48) {
                     return Math.round((2000 + (pct / 48) * 18000) / 500) * 500;
@@ -8440,9 +7997,7 @@ function KhojoAppContent() {
                   }
                   return Math.round((60000 + ((pct - 72) / 28) * 140000) / 5000) * 5000;
                 };
-
                 const ctMainSliderPct = budgetToSliderPct(ctBudget);
-
                 const customStepsMeta = [
                   { id: 1, key: 'info' },
                   { id: 2, key: 'squad' },
@@ -8450,36 +8005,34 @@ function KhojoAppContent() {
                   { id: 4, key: 'explore' },
                   { id: 5, key: 'flight' }
                 ];
-
                 const bookingAccommodations = [
                   {
                     id: 'bk-rgh',
-                    name: 'Rishikesh Guest House',
-                    address: 'Gandhi Nagar, Rishikesh',
+                    name:(ctTravelTo.trim()||'Rishikesh')+' Guest House',
+                    address:'Gandhi Nagar, '+(ctTravelTo.trim()||'Rishikesh'),
                     rating: 4,
                     oldPrice: '₹9500',
                     price: '₹8500/',
                     unit: 'night',
                     image:
-                      'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80',
+                      'photos/photo-1611892440504-42a792e24d32.jpg',
                     amenities: ['Free Wifi', 'Restaurant', 'Pool', 'Beach Access', 'Spa']
                   },
                   {
                     id: 'bk-harbor',
                     name: 'Riverside Villa Stay',
-                    address: 'Gandhi Nagar, Rishikesh',
+                    address:'Gandhi Nagar, '+(ctTravelTo.trim()||'Rishikesh'),
                     rating: 4,
                     oldPrice: '₹9500',
                     price: '₹8500/',
                     unit: 'night',
                     image:
-                      'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80',
+                      'photos/photo-1520250497591-112f2f40a3f4.jpg',
                     amenities: ['Free Wifi', 'Restaurant', 'Beach Access', 'Spa']
                   }
                 ].filter((item) =>
                   item.name.toLowerCase().includes(ctBookingSearch.trim().toLowerCase())
                 );
-
                 return (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                     {/* Royal Purple Gradient Header + Top Bar + Custom Trip Title + 5-Icon Stepper */}
@@ -8509,7 +8062,6 @@ function KhojoAppContent() {
                           strokeWidth="2"
                         />
                       </svg>
-
                       {/* Top Bar: Profile Avatar (Left) + Bell & Chat Icons (Right) */}
                       <div className="relative z-10 flex items-center justify-between mb-4">
                         <button
@@ -8528,7 +8080,6 @@ function KhojoAppContent() {
                             className="w-10 h-10 rounded-full object-cover border-2 border-white/80 shadow-md"
                           />
                         </button>
-
                         <div className="flex items-center gap-2.5">
                           <button
                             type="button"
@@ -8539,7 +8090,6 @@ function KhojoAppContent() {
                             <Bell className="w-[18px] h-[18px] stroke-[2.1]" />
                             <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#F58220]" />
                           </button>
-
                           <button
                             type="button"
                             onClick={() => {
@@ -8554,12 +8104,10 @@ function KhojoAppContent() {
                           </button>
                         </div>
                       </div>
-
                       {/* Heading: "Custom Trip" */}
                       <h1 className="relative z-10 text-[22px] font-bold tracking-tight text-white mb-5">
                         Custom Trip
                       </h1>
-
                       {/* 5-Node Horizontal Stepper (Info -> Users -> ₹ Rupee -> Compass -> Plane) */}
                       <div className="relative z-10 flex items-center justify-center px-3">
                         {customStepsMeta.map((st, idx) => {
@@ -8596,7 +8144,6 @@ function KhojoAppContent() {
                                   <Plane className="w-3.5 h-3.5 stroke-[2.4]" />
                                 )}
                               </button>
-
                               {idx < customStepsMeta.length - 1 && (
                                 <div className="w-7 sm:w-8 h-[1.5px] bg-white/75 mx-1.5" />
                               )}
@@ -8605,7 +8152,6 @@ function KhojoAppContent() {
                         })}
                       </div>
                     </div>
-
                     {/* Scrollable Step Body */}
                     <div
                       className={`flex-1 overflow-y-auto px-4 pt-5 flex flex-col justify-between scrollbar-none ${
@@ -8618,7 +8164,6 @@ function KhojoAppContent() {
                           <h2 className="text-[18px] font-extrabold text-[#141318]">
                             Trip Details
                           </h2>
-
                           <div>
                             <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2">
                               Location
@@ -8640,7 +8185,6 @@ function KhojoAppContent() {
                               />
                             </div>
                           </div>
-
                           <div>
                             <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2">
                               Duration
@@ -8648,45 +8192,36 @@ function KhojoAppContent() {
                             <div className="space-y-2.5">
                               <div className="flex items-center justify-between px-3.5 py-3 rounded-xl border border-gray-200 bg-white focus-within:border-[#F58220]">
                                 <input
-                                  type="text"
+                              type="date" aria-label="Start date"
                                   value={ctStartDate}
                                   onChange={(e) => setCtStartDate(e.target.value)}
                                   placeholder="Start Date"
                                   className="w-full bg-transparent text-[13px] text-[#141318] placeholder-[#8E9099] focus:outline-none"
                                 />
-                                <Calendar className="w-4 h-4 text-[#6E717A] shrink-0 ml-2" />
                               </div>
-
                               <div className="flex items-center justify-between px-3.5 py-3 rounded-xl border border-gray-200 bg-white focus-within:border-[#F58220]">
                                 <input
-                                  type="text"
+                              type="date" aria-label="End date" min={ctStartDate}
                                   value={ctEndDate}
                                   onChange={(e) => setCtEndDate(e.target.value)}
                                   placeholder="End Date"
                                   className="w-full bg-transparent text-[13px] text-[#141318] placeholder-[#8E9099] focus:outline-none"
                                 />
-                                <Calendar className="w-4 h-4 text-[#6E717A] shrink-0 ml-2" />
                               </div>
                             </div>
                           </div>
-
                           <div className="rounded-xl bg-[#EDE7F6] px-4 py-3.5 text-[11.5px] leading-relaxed text-[#3B3C42]">
                             <span className="font-bold text-[#141318]">Tip - </span>
-                            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Ut et
-                            massa mi. Aliquam in hendrerit urna. Pellentesque sit amet
-                            sapien fringilla, mattis ligula consectetur, ultrices mauris.
-                            Maecenas vitae mattis tellus. Nullam quis imperdiet augue.
+                              Pick your dates and group size first. You can invite friends by username on the next step.
                           </div>
                         </div>
                       )}
-
                       {/* STEP 2: TRIP PREFERENCES (Trip Name + Suggested + Group Status/Size + Members Invite & Cards) */}
                       {customTripStep === 2 && (
                         <div className="space-y-4">
                           <h2 className="text-[18px] font-extrabold text-[#141318]">
                             Trip Preferences
                           </h2>
-
                           {/* Trip Name + Suggested Pill */}
                           <div>
                             <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2">
@@ -8707,7 +8242,6 @@ function KhojoAppContent() {
                               Suggested: Unraveling Ujjain
                             </button>
                           </div>
-
                           {/* Group status (Private / Public) */}
                           <div className="flex items-center justify-between gap-3 pt-0.5">
                             <span className="text-[13.5px] font-bold text-[#3B3C42]">
@@ -8730,13 +8264,11 @@ function KhojoAppContent() {
                               ))}
                             </div>
                           </div>
-
                           {/* Group size (- 2 + Any) */}
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[13.5px] font-bold text-[#3B3C42]">
                               Group size
                             </span>
-
                             <div className="flex items-center gap-2.5">
                               <button
                                 type="button"
@@ -8749,11 +8281,9 @@ function KhojoAppContent() {
                               >
                                 −
                               </button>
-
                               <span className="min-w-[20px] text-center text-[13.5px] font-semibold text-[#141318]">
                                 {ctGroupAny ? '∞' : ctGroupSize}
                               </span>
-
                               <button
                                 type="button"
                                 onClick={() => {
@@ -8765,7 +8295,6 @@ function KhojoAppContent() {
                               >
                                 +
                               </button>
-
                               <button
                                 type="button"
                                 onClick={() => setCtGroupAny(!ctGroupAny)}
@@ -8779,13 +8308,11 @@ function KhojoAppContent() {
                               </button>
                             </div>
                           </div>
-
                           {/* Members Invite Input + Horizontal Member Cards */}
                           <div className="pt-0.5">
                             <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2">
                               Members
                             </label>
-
                             <div className="flex items-center gap-2 mb-3">
                               <input
                                 type="text"
@@ -8812,7 +8339,7 @@ function KhojoAppContent() {
                                         : `@${clean}`,
                                       isLeader: false,
                                       avatar:
-                                        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80'
+                                        'photos/photo-1534528741775-53994a69daeb.jpg'
                                     }
                                   ]);
                                   setCtInviteUsername('');
@@ -8827,7 +8354,6 @@ function KhojoAppContent() {
                                 Invite
                               </button>
                             </div>
-
                             {/* Horizontal Member Cards */}
                             <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
                               {ctMembersList.map((member) => {
@@ -8843,7 +8369,6 @@ function KhojoAppContent() {
                                       className="w-full h-full object-cover"
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -8856,7 +8381,6 @@ function KhojoAppContent() {
                                     >
                                       <X className="w-3.5 h-3.5 stroke-[2.4]" />
                                     </button>
-
                                     <div className="absolute inset-x-2 bottom-2 text-white">
                                       <div className="flex items-end justify-between gap-1 mb-1.5">
                                         <div className="min-w-0">
@@ -8867,7 +8391,6 @@ function KhojoAppContent() {
                                             {member.handle}
                                           </div>
                                         </div>
-
                                         {member.isLeader && (
                                           <svg
                                             width="18"
@@ -8883,7 +8406,6 @@ function KhojoAppContent() {
                                           </svg>
                                         )}
                                       </div>
-
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -8913,20 +8435,17 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       )}
-
                       {/* STEP 3: BUDGET + ALLOCATION SLIDERS + LAVENDER TIP BOX */}
                       {customTripStep === 3 && (
                         <div className="space-y-4">
                           <h2 className="text-[18px] font-extrabold text-[#141318]">
                             Budget
                           </h2>
-
                           {/* Total Budget (Per Head) */}
                           <div>
                             <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2">
                               Total Budget (Per Head)
                             </label>
-
                             <div className="px-3.5 py-3 rounded-xl border border-gray-200 bg-white flex items-center">
                               <span className="text-[13.5px] font-medium text-[#141318] mr-0.5">
                                 ₹
@@ -8948,7 +8467,6 @@ function KhojoAppContent() {
                                 className="w-full bg-transparent text-[13.5px] font-medium text-[#141318] focus:outline-none"
                               />
                             </div>
-
                             {/* Main Orange-Track Range Slider */}
                             <div className="mt-3.5 px-1">
                               <div className="relative h-6 flex items-center">
@@ -8958,7 +8476,6 @@ function KhojoAppContent() {
                                     className="h-full bg-[#F27D24] rounded-full"
                                   />
                                 </div>
-
                                 <input
                                   type="range"
                                   min={0}
@@ -8972,7 +8489,6 @@ function KhojoAppContent() {
                                   aria-label="Custom Trip Budget Per Head"
                                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
                                 />
-
                                 <div
                                   style={{
                                     left: `calc(${ctMainSliderPct}% - 11px)`
@@ -8980,7 +8496,6 @@ function KhojoAppContent() {
                                   className="absolute w-[22px] h-[22px] rounded-full bg-white border-[2.5px] border-[#4B1D8C] shadow pointer-events-none z-10"
                                 />
                               </div>
-
                               <div className="relative flex items-start justify-between text-[10px] text-[#555761] mt-1">
                                 <div className="flex flex-col items-center">
                                   <span className="text-[7px] text-gray-300 leading-none">
@@ -9014,13 +8529,11 @@ function KhojoAppContent() {
                               </div>
                             </div>
                           </div>
-
                           {/* Allocation 5 Category Sliders */}
                           <div className="pt-1">
                             <h3 className="text-[13.5px] font-bold text-[#3B3C42] mb-2.5">
                               Allocation
                             </h3>
-
                             <div className="space-y-3">
                               {Object.entries(ctBudgetAlloc).map(([cat, amount]) => {
                                 const catPct = Math.min(
@@ -9035,7 +8548,6 @@ function KhojoAppContent() {
                                     <span className="text-[12.5px] text-[#6E717A] truncate">
                                       {cat}
                                     </span>
-
                                     <div className="relative h-4 flex items-center">
                                       <div className="w-full h-1.5 rounded-full bg-gray-200 overflow-hidden">
                                         <div
@@ -9043,7 +8555,6 @@ function KhojoAppContent() {
                                           className="h-full bg-[#F27D24] rounded-full"
                                         />
                                       </div>
-
                                       <input
                                         type="range"
                                         min={1000}
@@ -9059,7 +8570,6 @@ function KhojoAppContent() {
                                         aria-label={`${cat} budget allocation`}
                                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
                                       />
-
                                       <div
                                         style={{
                                           left: `calc(${catPct}% - 7px)`
@@ -9067,7 +8577,6 @@ function KhojoAppContent() {
                                         className="absolute w-3.5 h-3.5 rounded-full bg-white border-[2px] border-[#4B1D8C] shadow-xs pointer-events-none z-10"
                                       />
                                     </div>
-
                                     <span className="text-right text-[12px] font-medium text-[#6E717A]">
                                       ₹{amount.toLocaleString('en-IN')}
                                     </span>
@@ -9076,25 +8585,19 @@ function KhojoAppContent() {
                               })}
                             </div>
                           </div>
-
                           {/* Soft Lavender Tip Box */}
                           <div className="rounded-xl bg-[#EDE7F6] px-4 py-3.5 text-[11.5px] leading-relaxed text-[#3B3C42]">
                             <span className="font-bold text-[#141318]">Tip - </span>
-                            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Ut et
-                            massa mi. Aliquam in hendrerit urna. Pellentesque sit amet
-                            sapien fringilla, mattis ligula consectetur, ultrices mauris.
-                            Maecenas vitae mattis tellus. Nullam quis imperdiet augue.
+                              Reserve some of your budget for local transport, meals and last-minute changes.
                           </div>
                         </div>
                       )}
-
                       {/* STEP 4: ACTIVITY PREFERENCES (Preferred Activities Pills + Journey Pacing Photo Cards + Tip Box) */}
                       {customTripStep === 4 && (
                         <div className="space-y-4">
                           <h2 className="text-[18px] font-extrabold text-[#141318]">
                             Activity Preferences
                           </h2>
-
                           {/* Preferred Activities Tag Pills */}
                           <div>
                             <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2.5">
@@ -9140,32 +8643,30 @@ function KhojoAppContent() {
                               })}
                             </div>
                           </div>
-
                           {/* Journey Pacing (3 Vertical Photo Cards) */}
                           <div>
                             <label className="block text-[13.5px] font-bold text-[#3B3C42] mb-2.5">
                               Journey Pacing
                             </label>
-
                             <div className="grid grid-cols-3 gap-2.5">
                               {[
                                 {
                                   id: 'Slow & Relaxed',
                                   label: 'Slow &\nRelaxed',
                                   image:
-                                    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=500&q=80'
+                                    'photos/photo-1507525428034-b723cf961d3e.jpg'
                                 },
                                 {
                                   id: 'Balanced',
                                   label: 'Balanced',
                                   image:
-                                    'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=500&q=80'
+                                    'photos/photo-1544551763-46a013bb70d5.jpg'
                                 },
                                 {
                                   id: 'Action Packed',
                                   label: 'Action\nPacked',
                                   image:
-                                    'https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&w=500&q=80'
+                                    'photos/photo-1503220317375-aaad61436b1b.jpg'
                                 }
                               ].map((paceCard) => {
                                 const isActivePace = ctJourneyPacing === paceCard.id;
@@ -9196,34 +8697,28 @@ function KhojoAppContent() {
                               })}
                             </div>
                           </div>
-
                           {/* Soft Lavender Tip Box */}
                           <div className="rounded-xl bg-[#EDE7F6] px-4 py-3.5 text-[11.5px] leading-relaxed text-[#3B3C42]">
                             <span className="font-bold text-[#141318]">Tip - </span>
-                            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Ut et
-                            massa mi. Aliquam in hendrerit urna. Pellentesque sit amet
-                            sapien fringilla, mattis ligula consectetur, ultrices mauris.
-                            Maecenas vitae mattis tellus. Nullam quis imperdiet augue.
+                              Pick the interests you share with your group. Your first choices become tags on the trip card.
                           </div>
                         </div>
                       )}
-
                       {/* STEP 5: BOOKINGS (Accommodation / Transport / Activities + Search + Cards) */}
                       {customTripStep === 5 && (
                         <div className="space-y-3.5">
                           <h2 className="text-[18px] font-extrabold text-[#141318]">
                             Bookings
                           </h2>
-
                           {/* 3-Tab Segmented Switcher: Accommodation | Transport | Activities */}
-                          <div className="grid grid-cols-3 bg-[#F4F4F6] p-1 rounded-full">
+                          <div className="grid grid-cols-[1.4fr_1fr_1fr] bg-[#F4F4F6] p-1 rounded-full">
                             {['Accommodation', 'Transport', 'Activities'].map((tab) => {
                               const active = ctBookingSubTab === tab;
                               return (
                                 <button
                                   key={tab}
                                   type="button"
-                                  onClick={() => setCtBookingSubTab(tab)}
+                                  onClick={()=>{setCtBookingSubTab(tab);setCtBookingSearch("")}}
                                   className={`py-2 rounded-full text-[11.5px] font-medium transition-all ${
                                     active
                                       ? 'bg-white text-[#141318] font-semibold shadow-xs'
@@ -9235,7 +8730,7 @@ function KhojoAppContent() {
                               );
                             })}
                           </div>
-
+                          {ctBookingSubTab==='Accommodation'&&<>
                           {/* Search Accommodations Pill Input */}
                           <div className="bg-[#F6F6F8] border border-gray-200 rounded-full px-3.5 py-2.5 flex items-center gap-2.5">
                             <Search className="w-4 h-4 text-[#555761] shrink-0" />
@@ -9247,11 +8742,12 @@ function KhojoAppContent() {
                               className="w-full bg-transparent text-[12.5px] text-[#141318] placeholder-[#8E9099] focus:outline-none"
                             />
                           </div>
-
                           {/* SUB-TAB 1: ACCOMMODATION */}
+                          </>}
                           {ctBookingSubTab === 'Accommodation' && (
                             <div className="space-y-3.5">
                               {bookingAccommodations.map((stay) => {
+                              {!bookingAccommodations.length&&<p className='text-center text-sm text-gray-600'>No stays match your search.</p>}
                                 const isSelected = !!ctSelectedBookings[stay.id];
                                 return (
                                   <div
@@ -9265,7 +8761,6 @@ function KhojoAppContent() {
                                         className="w-full h-full object-cover"
                                       />
                                     </div>
-
                                     <div className="p-3.5">
                                       <div className="flex items-start justify-between gap-2">
                                         <div>
@@ -9276,7 +8771,6 @@ function KhojoAppContent() {
                                             {stay.address}
                                           </p>
                                         </div>
-
                                         <div className="text-right">
                                           <div className="flex items-center justify-end gap-0.5">
                                             {[1, 2, 3, 4, 5].map((s) => (
@@ -9303,7 +8797,6 @@ function KhojoAppContent() {
                                           </div>
                                         </div>
                                       </div>
-
                                       <div className="flex items-end justify-between gap-2 mt-2.5">
                                         <div className="flex flex-wrap gap-1.5 max-w-[54%]">
                                           {stay.amenities.map((am) => (
@@ -9315,7 +8808,6 @@ function KhojoAppContent() {
                                             </span>
                                           ))}
                                         </div>
-
                                         <div className="flex items-center gap-1.5 shrink-0">
                                           <button
                                             type="button"
@@ -9356,7 +8848,6 @@ function KhojoAppContent() {
                               })}
                             </div>
                           )}
-
                           {/* SUB-TAB 2: TRANSPORT (IndiGo Airlines Flight + Vande Bharat Express Train) */}
                           {ctBookingSubTab === 'Transport' && (
                             <div className="space-y-3.5">
@@ -9364,12 +8855,11 @@ function KhojoAppContent() {
                               <div className="bg-white rounded-2xl overflow-hidden shadow-xs border border-gray-100">
                                 <div className="h-[132px] w-full overflow-hidden">
                                   <img
-                                    src="https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=900&q=80"
+                                    src="photos/photo-1436491865332-7a61a109cc05.jpg"
                                     alt="IndiGo Airlines"
                                     className="w-full h-full object-cover"
                                   />
                                 </div>
-
                                 <div className="p-3.5">
                                   <div className="flex items-start justify-between gap-2">
                                     <div>
@@ -9389,20 +8879,18 @@ function KhojoAppContent() {
                                         <option value="Flexi Plus">Flexi Plus</option>
                                       </select>
                                     </div>
-
                                     {/* BOM -> 1hr 30min -> GOI Route */}
                                     <div className="flex items-center gap-2 text-center">
                                       <div>
                                         <div className="text-[13.5px] font-extrabold text-[#3B3C42]">
-                                          BOM
+                                        {(ctStartFrom.trim()||'Delhi').slice(0,3).toUpperCase()}
                                         </div>
                                         <div className="text-[9px] text-[#6E717A] leading-tight">
-                                          Mumbai
+                                        {ctStartFrom.trim()||'Delhi'}
                                           <br />
                                           10:15 AM
                                         </div>
                                       </div>
-
                                       <div className="flex flex-col items-center">
                                         <div className="flex items-center gap-1 text-[#8E9099]">
                                           <span className="w-3 h-[1px] bg-gray-300" />
@@ -9413,22 +8901,19 @@ function KhojoAppContent() {
                                           1hr 30min
                                         </span>
                                       </div>
-
                                       <div>
                                         <div className="text-[13.5px] font-extrabold text-[#3B3C42]">
-                                          GOI
+                                        {(ctTravelTo.trim()||'Rishikesh').slice(0,3).toUpperCase()}
                                         </div>
                                         <div className="text-[9px] text-[#6E717A] leading-tight">
-                                          Goa
+                                        {ctTravelTo.trim()||'Rishikesh'}
                                           <br />
                                           11:45 AM
                                         </div>
                                       </div>
                                     </div>
                                   </div>
-
                                   <div className="border-t border-dashed border-gray-200 my-2.5" />
-
                                   <div className="flex items-center justify-between">
                                     <div className="leading-tight">
                                       <span className="block text-[9.5px] text-gray-400 line-through">
@@ -9438,13 +8923,11 @@ function KhojoAppContent() {
                                         ₹8500
                                       </span>
                                     </div>
-
                                     <div className="flex items-center gap-2 text-[11px] font-semibold text-[#555761]">
                                       <span className="w-4 h-[1px] bg-gray-300" />
                                       <span>AB123</span>
                                       <span className="w-4 h-[1px] bg-gray-300" />
                                     </div>
-
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -9471,17 +8954,15 @@ function KhojoAppContent() {
                                   </div>
                                 </div>
                               </div>
-
                               {/* Train Card: Vande Bharat Express */}
                               <div className="bg-white rounded-2xl overflow-hidden shadow-xs border border-gray-100">
                                 <div className="h-[132px] w-full overflow-hidden">
                                   <img
-                                    src="https://images.unsplash.com/photo-1474487548417-781cb71495f3?auto=format&fit=crop&w=900&q=80"
+                                    src="photos/photo-1474487548417-781cb71495f3.jpg"
                                     alt="Vande Bharat Express"
                                     className="w-full h-full object-cover"
                                   />
                                 </div>
-
                                 <div className="p-3.5">
                                   <div className="flex items-start justify-between gap-2">
                                     <div>
@@ -9501,19 +8982,17 @@ function KhojoAppContent() {
                                         <option value="AC Tier 3">AC Tier 3</option>
                                       </select>
                                     </div>
-
                                     <div className="flex items-center gap-2 text-center">
                                       <div>
                                         <div className="text-[13.5px] font-extrabold text-[#3B3C42]">
-                                          BOM
+                                        {(ctStartFrom.trim()||'Delhi').slice(0,3).toUpperCase()}
                                         </div>
                                         <div className="text-[9px] text-[#6E717A] leading-tight">
-                                          Mumbai
+                                        {ctStartFrom.trim()||'Delhi'}
                                           <br />
                                           10:15 AM
                                         </div>
                                       </div>
-
                                       <div className="flex flex-col items-center">
                                         <span className="text-[11px] text-[#3B3C42]">
                                           🚆
@@ -9522,22 +9001,19 @@ function KhojoAppContent() {
                                           4hr 30min
                                         </span>
                                       </div>
-
                                       <div>
                                         <div className="text-[13.5px] font-extrabold text-[#3B3C42]">
-                                          GOI
+                                        {(ctTravelTo.trim()||'Rishikesh').slice(0,3).toUpperCase()}
                                         </div>
                                         <div className="text-[9px] text-[#6E717A] leading-tight">
-                                          Goa
+                                        {ctTravelTo.trim()||'Rishikesh'}
                                           <br />
                                           02:45 PM
                                         </div>
                                       </div>
                                     </div>
                                   </div>
-
                                   <div className="border-t border-dashed border-gray-200 my-2.5" />
-
                                   <div className="flex items-center justify-between">
                                     <div className="leading-tight">
                                       <span className="block text-[9.5px] text-gray-400 line-through">
@@ -9547,13 +9023,11 @@ function KhojoAppContent() {
                                         ₹6500
                                       </span>
                                     </div>
-
                                     <div className="flex items-center gap-2 text-[11px] font-semibold text-[#555761]">
                                       <span className="w-4 h-[1px] bg-gray-300" />
                                       <span>VB204</span>
                                       <span className="w-4 h-[1px] bg-gray-300" />
                                     </div>
-
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -9582,7 +9056,6 @@ function KhojoAppContent() {
                               </div>
                             </div>
                           )}
-
                           {/* SUB-TAB 3: ACTIVITIES (Dudhsagar Waterfall Card) */}
                           {ctBookingSubTab === 'Activities' && (
                             <div className="space-y-3.5">
@@ -9590,13 +9063,13 @@ function KhojoAppContent() {
                                 {
                                   id: 'bk-dudhsagar',
                                   name: 'Dudhsagar Waterfall',
-                                  address: 'Gandhi Nagar, Rishikesh',
+                                  address:'Gandhi Nagar, '+(ctTravelTo.trim()||'Rishikesh'),
                                   rating: 4,
                                   price: '₹500/',
                                   unit: 'person',
                                   duration: 'Duration: Full Day',
                                   image:
-                                    'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=80'
+                                    'photos/photo-1432405972618-c60b0225b8f9.jpg'
                                 }
                               ].map((act) => {
                                 const isSelected = !!ctSelectedBookings[act.id];
@@ -9612,7 +9085,6 @@ function KhojoAppContent() {
                                         className="w-full h-full object-cover"
                                       />
                                     </div>
-
                                     <div className="p-3.5">
                                       <div className="flex items-start justify-between gap-2">
                                         <div>
@@ -9623,7 +9095,6 @@ function KhojoAppContent() {
                                             {act.address}
                                           </p>
                                         </div>
-
                                         <div className="text-right">
                                           <div className="flex items-center justify-end gap-0.5">
                                             {[1, 2, 3, 4, 5].map((s) => (
@@ -9647,12 +9118,10 @@ function KhojoAppContent() {
                                           </div>
                                         </div>
                                       </div>
-
                                       <div className="flex items-center justify-between mt-3">
                                         <span className="text-[11.5px] font-medium text-[#2D2E33]">
                                           {act.duration}
                                         </span>
-
                                         <div className="flex items-center gap-2">
                                           <button
                                             type="button"
@@ -9695,7 +9164,6 @@ function KhojoAppContent() {
                           )}
                         </div>
                       )}
-
                       {/* Bottom Footer Row for Steps 1 to 4: "<" Back Button + Wide Saffron "Next" Button */}
                       {customTripStep < 5 && (
                         <div className="pt-5 flex items-center gap-2.5">
@@ -9713,7 +9181,6 @@ function KhojoAppContent() {
                           >
                             <ChevronLeft className="w-4 h-4 stroke-[2.2]" />
                           </button>
-
                           <button
                             type="button"
                             onClick={() => setCustomTripStep(customTripStep + 1)}
@@ -9728,7 +9195,6 @@ function KhojoAppContent() {
                         </div>
                       )}
                     </div>
-
                     {/* Floating Bottom Pill Bar for Step 5: "<" + Interactive "Slide to Create Trip >>" */}
                     {customTripStep === 5 && (
                       <div className="absolute bottom-5 inset-x-4 z-30 flex items-center gap-2">
@@ -9740,7 +9206,6 @@ function KhojoAppContent() {
                         >
                           <ChevronLeft className="w-4 h-4 stroke-[2.2]" />
                         </button>
-
                         <div
                           onClick={() => handleSaveCustomTrip('Confirmed')}
                           className="relative flex-1 h-14 rounded-full bg-[#F2F2F4] shadow-[0_8px_26px_rgba(0,0,0,0.15)] border border-white flex items-center justify-center px-3 cursor-pointer overflow-hidden select-none"
@@ -9750,7 +9215,6 @@ function KhojoAppContent() {
                             style={{ width: `${ctSlideProgress}%` }}
                             className="absolute inset-y-0 left-0 bg-[#F58220]/20 pointer-events-none"
                           />
-
                           {/* Interactive Range Input to Drag Slide to Create Trip */}
                           <input
                             type="range"
@@ -9773,7 +9237,6 @@ function KhojoAppContent() {
                             aria-label="Slide to Create Trip"
                             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
                           />
-
                           {/* Circular Saffron Airplane Thumb */}
                           <div
                             style={{
@@ -9783,14 +9246,12 @@ function KhojoAppContent() {
                           >
                             <Plane className="w-5 h-5 fill-white text-white" />
                           </div>
-
                           <span className="text-[13px] font-medium text-[#141318] pl-8">
                             Slide to Create Trip &gt;&gt;
                           </span>
                         </div>
                       </div>
                     )}
-
                     {/* Exit Confirmation Dialog: "Save current trip before going to homepage?" */}
                     {showQuickTripExitModal && (
                       <div
@@ -9806,7 +9267,6 @@ function KhojoAppContent() {
                             <br />
                             homepage?
                           </h3>
-
                           <div className="grid grid-cols-2 gap-2.5">
                             <button
                               type="button"
@@ -9822,7 +9282,6 @@ function KhojoAppContent() {
                             >
                               Save as Draft
                             </button>
-
                             <button
                               type="button"
                               onClick={() => {
@@ -9841,7 +9300,6 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
             {/* ============================================================
                 SCREEN 5O: TRIP SUMMARY & AI ROUTE MAP ("Trip to Rishikesh")
             ============================================================ */}
@@ -9878,12 +9336,12 @@ function KhojoAppContent() {
                           strokeWidth="2"
                         />
                       </svg>
-
                       {/* Top Bar: Back Chevron + Centered Underlined "Summary" */}
                       <div className="relative z-10 flex items-center justify-between mb-3.5">
                         <button
                           type="button"
                           onClick={() => {
+                          if(plan.mode==='quick'){setScreen('quickTrip');return}
                             setCustomTripStep(5);
                             setScreen('customTrip');
                           }}
@@ -9892,28 +9350,24 @@ function KhojoAppContent() {
                         >
                           <ChevronLeft className="w-6 h-6 stroke-[2.4]" />
                         </button>
-
                         <div className="flex-1 mx-4 text-center border-b border-white/35 pb-1.5">
                           <h1 className="text-[16.5px] font-bold tracking-tight">
                             Summary
                           </h1>
                         </div>
-
                         <div className="w-6" />
                       </div>
-
                       {/* Trip Title & Subtitle */}
                       <div className="relative z-10">
                         <h2 className="text-[19px] font-semibold tracking-tight leading-tight">
                           {summaryTripTitle}
                         </h2>
                         <p className="text-[11px] text-white/80 mt-0.5">
-                          3D/2N • 2 Travelers • 14-18 Sept
+                          {tripMeta}
                         </p>
-
                         {/* 3 White Rounded Count Pills */}
                         <div className="flex items-center gap-2 mt-3">
-                          {['3 Hotels', '2 Flights', '4 Activites'].map((pill) => (
+                          {tripPills.map((pill) => (
                             <span
                               key={pill}
                               className="px-3 py-1 rounded-lg bg-white text-[#141318] text-[10.5px] font-semibold shadow-2xs"
@@ -9924,14 +9378,14 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     </div>
-
                     {/* White Day Selector Tabs Bar ("Sun 14 Sept", "Mon 15 Sept", "Tue 16 Sept", "+ Add More") */}
-                    <div className="bg-white px-4 pt-2.5 pb-1.5 border-b border-gray-200 flex items-center justify-between shrink-0">
+                    <div className="days-row bg-white px-4 pt-2.5 pb-1.5 border-b border-gray-200 flex items-center justify-between shrink-0">
                       {summaryDays.map((d, idx) => {
                         const active = summaryDayTab === idx;
                         return (
                           <button
                             key={idx}
+                              aria-pressed={active}
                             type="button"
                             onClick={() => setSummaryDayTab(idx)}
                             className={`flex flex-col items-center pb-1 border-b-2 transition-colors ${
@@ -9953,26 +9407,10 @@ function KhojoAppContent() {
                           </button>
                         );
                       })}
-
                       <button
                         type="button"
                         onClick={() => {
-                          if (summaryDays.length < 5) {
-                            const nextNum = 14 + summaryDays.length;
-                            const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
-                            setSummaryDays((prev) => [
-                              ...prev,
-                              {
-                                dayLabel: dayNames[prev.length % dayNames.length],
-                                mapDayLabel: `Day ${prev.length + 1}`,
-                                dateLabel: `${nextNum} Sept`
-                              }
-                            ]);
-                            setSummaryDayTab(summaryDays.length);
-                            showToast(`Added ${nextNum} Sept to itinerary!`);
-                          } else {
-                            showToast('All 5 itinerary days added');
-                          }
+                              extendTrip()
                         }}
                         className="flex flex-col items-center pb-1 text-[#141318] hover:text-[#F27D24]"
                       >
@@ -9982,73 +9420,67 @@ function KhojoAppContent() {
                         </span>
                       </button>
                     </div>
-
                     {/* Scrollable Day-by-Day Itinerary Timeline */}
-                    <div className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-24 space-y-3 scrollbar-none">
+                    <div key={summaryDayTab} className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-24 space-y-3 scrollbar-none">
+                      {(extras[plan.city]||[]).map(label=><div key={label} className="rounded-xl shadow-sm bg-white p-3 text-sm font-bold flex items-center gap-2"><MapPin size={16}/>{label}</div>)}
+                      {summaryDayTab===0&&<>
                       {/* 1. BOARDING-PASS STYLE FLIGHT CARD ("Indigo Airlines Flight") */}
                       <div className="relative bg-white rounded-2xl shadow-2xs border border-gray-100 flex items-stretch overflow-hidden">
                         <img
-                          src="https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=400&q=80"
+                          src="photos/photo-1436491865332-7a61a109cc05.jpg"
                           alt="Indigo Airlines Flight"
                           className="w-24 h-24 object-cover shrink-0"
                         />
-
                         <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                           <div>
                             <h3 className="text-[13.5px] font-bold text-[#141318] leading-tight truncate">
-                              Indigo Airlines Flight
+                                Outbound transfer
                             </h3>
                             <p className="text-[10.5px] text-[#6E717A] mt-0.5">
                               07:00 AM - 08:00 AM
                             </p>
                           </div>
-
                           <div className="text-[11px] font-medium text-[#2D2E33] tracking-wide">
-                            AB123 | BOM-GOI
+                              {plan.from} – {plan.city}
                           </div>
                         </div>
-
                         {/* Right Ticket Perforation Notch */}
                         <div className="relative w-8 border-l border-dashed border-gray-300 flex items-center justify-center shrink-0">
                           <span className="w-3.5 h-3.5 rounded-full bg-[#F4F4F6] absolute -top-2 -left-[7.5px]" />
                           <span className="w-3.5 h-3.5 rounded-full bg-[#F4F4F6] absolute -bottom-2 -left-[7.5px]" />
                         </div>
                       </div>
-
                       {/* 2. HOTEL CARD ("Rishikesh Guest House") */}
                       <div className="bg-white rounded-2xl shadow-2xs border border-gray-100 flex items-stretch overflow-hidden">
                         <img
-                          src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=400&q=80"
+                          src="photos/photo-1520250497591-112f2f40a3f4.jpg"
                           alt="Rishikesh Guest House"
                           className="w-24 h-24 object-cover shrink-0"
                         />
-
                         <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                           <div>
                             <h3 className="text-[13.5px] font-bold text-[#141318] leading-tight truncate">
-                              Rishikesh Guest House
+                                {plan.city} Guest House
                             </h3>
                             <p className="text-[10.5px] text-[#6E717A] mt-0.5">
                               09:00 AM - 10:00 AM
                             </p>
                           </div>
-
                           <div className="flex items-center gap-1 text-[10.5px] text-[#6E717A]">
                             <MapPin className="w-3.5 h-3.5 text-[#6E717A]" />
                             <span>30min - 3km</span>
                           </div>
                         </div>
                       </div>
-
+                      </>}
                       {/* 3. ACTIVITY CARD ("Breakfast at Casa café") + NESTED CHECKLIST */}
                       <div className="space-y-2.5">
                         <div className="bg-white rounded-2xl shadow-2xs border border-gray-100 flex items-stretch overflow-hidden">
                           <img
-                            src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=400&q=80"
+                            src="photos/photo-1554118811-1e0d58224f24.jpg"
                             alt="Breakfast at Casa café"
                             className="w-24 h-24 object-cover shrink-0"
                           />
-
                           <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                             <div>
                               <h3 className="text-[13.5px] font-bold text-[#141318] leading-tight truncate">
@@ -10058,33 +9490,29 @@ function KhojoAppContent() {
                                 09:00 AM - 10:00 AM
                               </p>
                             </div>
-
                             <div className="flex items-center gap-1 text-[10.5px] text-[#6E717A]">
                               <MapPin className="w-3.5 h-3.5 text-[#6E717A]" />
                               <span>30min - 3km</span>
                             </div>
                           </div>
                         </div>
-
                         {/* Indented Checklist Card with Dashed Timeline Branch */}
                         <div className="relative pl-16">
                           {/* Vertical & Horizontal Dashed Connector */}
                           <div className="absolute left-11 -top-2.5 bottom-4 w-[1px] border-l border-dashed border-gray-300" />
                           <div className="absolute left-11 top-8 w-5 h-[1px] border-t border-dashed border-gray-300" />
-
                           <div className="bg-white rounded-2xl p-3.5 shadow-2xs border border-gray-100">
                             <div className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#141318] mb-2.5">
                               <Pencil className="w-3.5 h-3.5 text-[#6E717A]" />
                               <span>Checklist</span>
                             </div>
-
                             <div className="space-y-2">
-                              {summaryChecklist.map((item) => (
+                              {currentChecks.map((item) => (
                                 <button
                                   key={item.id}
                                   type="button"
                                   onClick={() =>
-                                    setSummaryChecklist((prev) =>
+                                    changeChecks((prev) =>
                                       prev.map((c) =>
                                         c.id === item.id
                                           ? { ...c, checked: !c.checked }
@@ -10106,7 +9534,6 @@ function KhojoAppContent() {
                                   </span>
                                 </button>
                               ))}
-
                               {/* Add new item inline input */}
                               <div className="flex items-center gap-2.5 pt-0.5">
                                 <span className="w-3.5 h-3.5 rounded-full border border-gray-300 bg-white shrink-0" />
@@ -10120,7 +9547,7 @@ function KhojoAppContent() {
                                       newSummaryCheckText.trim()
                                     ) {
                                       e.preventDefault();
-                                      setSummaryChecklist((prev) => [
+                                      changeChecks((prev) => [
                                         ...prev,
                                         {
                                           id: `sc-${Date.now()}`,
@@ -10139,52 +9566,45 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       </div>
-
                       {/* 4. ACTIVITY CARD ("Nature Walk") + NESTED PRODUCT SUGGESTION ("Backpack - 40L") */}
                       <div className="space-y-2.5">
                         <div className="bg-white rounded-2xl shadow-2xs border border-gray-100 flex items-stretch overflow-hidden">
                           <img
-                            src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80"
+                            src="photos/photo-1464822759023-fed622ff2c3b.jpg"
                             alt="Nature Walk"
                             className="w-24 h-24 object-cover shrink-0"
                           />
-
                           <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                             <div>
                               <h3 className="text-[13.5px] font-bold text-[#141318] leading-tight truncate">
-                                Nature Walk
+                                  {['Nature walk','Local market tour','Heritage walk','Photography trail','Food tour'][summaryDayTab%5]}
                               </h3>
                               <p className="text-[10.5px] text-[#6E717A] mt-0.5">
-                                07:00 AM - 08:00 AM
+                                  02:00 PM - 04:00 PM
                               </p>
                             </div>
-
                             <div className="flex items-center gap-1 text-[10.5px] text-[#6E717A]">
                               <MapPin className="w-3.5 h-3.5 text-[#6E717A]" />
                               <span>30min - 3km</span>
                             </div>
                           </div>
                         </div>
-
                         {/* Indented Gear Suggestion Card ("Suggested for This activity") */}
                         <div className="relative pl-16">
                           <div className="absolute left-11 -top-2.5 bottom-4 w-[1px] border-l border-dashed border-gray-300" />
                           <div className="absolute left-11 top-10 w-5 h-[1px] border-t border-dashed border-gray-300" />
-
                           <div className="bg-white rounded-2xl p-3 shadow-2xs border border-gray-100">
                             <div className="text-[10.5px] font-semibold text-[#141318] mb-2">
                               Suggested for This activity
                             </div>
-
                             <div className="flex items-center gap-3">
                               <div className="w-16 h-16 rounded-xl bg-[#A5A6C8]/45 p-1.5 flex items-center justify-center shrink-0">
                                 <img
-                                  src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=300&q=80"
+                                  src="photos/photo-1553062407-98eeb64c6a62.jpg"
                                   alt="Backpack - 40L"
                                   className="w-full h-full object-cover rounded-lg"
                                 />
                               </div>
-
                               <div className="flex-1 min-w-0">
                                 <div className="text-[12px] font-semibold text-[#141318] truncate">
                                   Backpack - 40L
@@ -10194,37 +9614,32 @@ function KhojoAppContent() {
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    showToast('Backpack - 40L added to trip gear!')
-                                  }
+                                      onClick={()=>setGear(!gear)}
                                   className="w-full py-1 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-[10.5px] font-medium text-[#141318]"
                                 >
-                                  Shop now
+                                      {gear?'Remove from trip':'Add to trip'}
                                 </button>
                               </div>
                             </div>
                           </div>
                         </div>
                       </div>
-
                       {/* 5. EVENING HOTEL CHECK-IN CARD ("Rishikesh Guest House") */}
                       <div className="bg-white rounded-2xl shadow-2xs border border-gray-100 flex items-stretch overflow-hidden">
                         <img
-                          src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=400&q=80"
+                          src="photos/photo-1520250497591-112f2f40a3f4.jpg"
                           alt="Rishikesh Guest House"
                           className="w-24 h-24 object-cover shrink-0"
                         />
-
                         <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                           <div>
                             <h3 className="text-[13.5px] font-bold text-[#141318] leading-tight truncate">
-                              Rishikesh Guest House
+                                {summaryDayTab===summaryDays.length-1?'Return to '+plan.from:plan.city+' Guest House'}
                             </h3>
                             <p className="text-[10.5px] text-[#6E717A] mt-0.5">
-                              09:00 AM - 10:00 AM
+                                  06:00 PM - 07:00 PM
                             </p>
                           </div>
-
                           <div className="flex items-center gap-1 text-[10.5px] text-[#6E717A]">
                             <MapPin className="w-3.5 h-3.5 text-[#6E717A]" />
                             <span>30min - 3km</span>
@@ -10232,7 +9647,6 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     </div>
-
                     {/* Floating Purple Map Toggle FAB + Bottom Saffron "Continue" CTA */}
                     <button
                       type="button"
@@ -10255,7 +9669,6 @@ function KhojoAppContent() {
                         <line x1="15" y1="6" x2="15" y2="21" />
                       </svg>
                     </button>
-
                     <div className="absolute bottom-4 inset-x-4 z-20">
                       <button
                         type="button"
@@ -10274,7 +9687,6 @@ function KhojoAppContent() {
                     </div>
                   </>
                 )}
-
                 {/* ==========================================================
                     MODE B: SUMMARY INTERACTIVE ROUTE MAP & AI PATH OPTIMIZER
                 ========================================================== */}
@@ -10296,23 +9708,21 @@ function KhojoAppContent() {
                         >
                           <ChevronLeft className="w-6 h-6 stroke-[2.4]" />
                         </button>
-
                         <div className="flex-1 mx-4 text-center border-b border-white/35 pb-1.5">
                           <h1 className="text-[16.5px] font-bold tracking-tight">
                             Summary
                           </h1>
                         </div>
-
                         <div className="w-6" />
                       </div>
-
                       {/* Day Tabs inside Purple Header */}
-                      <div className="relative z-10 flex items-center justify-between px-1">
+                      <div className="days-row relative z-10 flex items-center justify-between px-1">
                         {summaryDays.map((d, idx) => {
                           const active = summaryDayTab === idx;
                           return (
                             <button
                               key={idx}
+                              aria-pressed={active}
                               type="button"
                               onClick={() => setSummaryDayTab(idx)}
                               className={`flex flex-col items-center pb-1 border-b-2 transition-colors ${
@@ -10328,23 +9738,10 @@ function KhojoAppContent() {
                             </button>
                           );
                         })}
-
                         <button
                           type="button"
                           onClick={() => {
-                            if (summaryDays.length < 5) {
-                              const nextNum = 14 + summaryDays.length;
-                              const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
-                              setSummaryDays((prev) => [
-                                ...prev,
-                                {
-                                  dayLabel: dayNames[prev.length % dayNames.length],
-                                  mapDayLabel: `Day ${prev.length + 1}`,
-                                  dateLabel: `${nextNum} Sept`
-                                }
-                              ]);
-                              setSummaryDayTab(summaryDays.length);
-                            }
+                              extendTrip()
                           }}
                           className="flex flex-col items-center pb-1 text-white/90 hover:text-white"
                         >
@@ -10355,7 +9752,6 @@ function KhojoAppContent() {
                         </button>
                       </div>
                     </div>
-
                     {/* Interactive Rishikesh Route Map Canvas */}
                     <div className="relative flex-1 bg-[#EFECE4] overflow-hidden">
                       <svg viewBox="0 0 380 420" className="w-full h-full">
@@ -10386,7 +9782,6 @@ function KhojoAppContent() {
                           strokeWidth="6"
                           fill="none"
                         />
-
                         {/* Orange Route Polyline Connecting Pins A -> B -> C */}
                         <polyline
                           points={
@@ -10399,7 +9794,6 @@ function KhojoAppContent() {
                           strokeWidth="3.2"
                           strokeLinejoin="round"
                         />
-
                         {/* Map Place Labels */}
                         <text x="14" y="24" fontSize="11" fill="#4B5563" fontWeight="600">
                           Shiv Mandir
@@ -10423,15 +9817,14 @@ function KhojoAppContent() {
                           Shridev Suman Marg
                         </text>
                         <text x="86" y="286" fontSize="12" fill="#B91C1C" fontWeight="800">
-                          Rishikesh
+                          {plan.city}
                         </text>
                         <text x="92" y="300" fontSize="11" fill="#B91C1C" fontWeight="700">
-                          ऋषिकेश
+                          {plan.city==='Rishikesh'?'ऋषिकेश':summaryDays[summaryDayTab].dateLabel}
                         </text>
                         <text x="208" y="336" fontSize="10.5" fill="#4B5563" fontWeight="600">
-                          Rishikesh bus station
+                          {plan.city} bus station
                         </text>
-
                         {/* Highway 34 Shields */}
                         <rect x="336" y="138" width="22" height="14" rx="4" fill="#FACC15" />
                         <text x="341" y="148" fontSize="9" fill="#141318" fontWeight="800">
@@ -10442,7 +9835,6 @@ function KhojoAppContent() {
                           34
                         </text>
                       </svg>
-
                       {/* Top-Left Saffron "AI" Optimizer Button + Tooltip Callout */}
                       <div className="absolute top-3 left-3.5 z-20 flex items-center gap-2">
                         <button
@@ -10463,14 +9855,12 @@ function KhojoAppContent() {
                         >
                           AI
                         </button>
-
                         <div className="bg-white/95 backdrop-blur-xs rounded-lg px-3 py-1.5 shadow-md border border-gray-100 text-[10px] font-medium text-[#3B3C42] leading-tight max-w-[140px]">
                           {aiPathOptimized
                             ? 'AI Path Optimized! (-25 mins)'
                             : 'Click this button to optimize path'}
                         </div>
                       </div>
-
                       {/* Circular Photo Waypoint Markers (A, B, C) */}
                       {summaryWaypoints.map((wp) => (
                         <div
@@ -10489,12 +9879,11 @@ function KhojoAppContent() {
                             </span>
                           </div>
                           <span className="mt-1 px-1.5 py-0.5 rounded bg-white/85 text-[9.5px] font-bold text-[#141318] text-center leading-tight max-w-[82px] shadow-2xs">
-                            {wp.name}
+                          {wp.code==='B'?plan.city+' Guest House':wp.name}
                           </span>
                         </div>
                       ))}
                     </div>
-
                     {/* Bottom White Trip Sheet + Waypoint Connector Strip + Purple List FAB */}
                     <div className="relative bg-white px-4 pt-4 pb-5 border-t border-gray-200 shrink-0">
                       {/* Floating Purple List View Button */}
@@ -10522,17 +9911,15 @@ function KhojoAppContent() {
                           <line x1="3" y1="18" x2="3.01" y2="18" />
                         </svg>
                       </button>
-
                       <h2 className="text-[18px] font-semibold text-[#141318] leading-tight">
                         {summaryTripTitle}
                       </h2>
                       <p className="text-[11px] text-[#6E717A] mt-0.5">
-                        3D/2N • 2 Travelers • 14-18 Sept
+                          {tripMeta}
                       </p>
-
                       {/* 3 Outlined Count Pills */}
                       <div className="flex items-center gap-2 mt-2.5 mb-3.5">
-                        {['3 Hotels', '2 Flights', '4 Activites'].map((pill) => (
+                        {tripPills.map((pill) => (
                           <span
                             key={pill}
                             className="px-3 py-1 rounded-lg border border-gray-200 bg-white text-[#141318] text-[10.5px] font-medium"
@@ -10541,7 +9928,6 @@ function KhojoAppContent() {
                           </span>
                         ))}
                       </div>
-
                       {/* Horizontal Connected Waypoint Strip (A — B — C — +) */}
                       <div className="flex items-start justify-between gap-1 overflow-x-auto pb-1 scrollbar-none">
                         {summaryWaypoints.map((wp, idx) => (
@@ -10558,18 +9944,15 @@ function KhojoAppContent() {
                                 </span>
                               </div>
                               <span className="text-[9.5px] font-medium text-[#3B3C42] leading-tight mt-1.5 line-clamp-2">
-                                {wp.name}
+                          {wp.code==='B'?plan.city+' Guest House':wp.name}
                               </span>
                             </div>
-
                             {idx < summaryWaypoints.length - 1 && (
                               <div className="w-4 h-[1px] bg-gray-300 mt-6 shrink-0" />
                             )}
                           </React.Fragment>
                         ))}
-
                         <div className="w-4 h-[1px] bg-gray-300 mt-6 shrink-0" />
-
                         {/* Outlined Orange "+" Add Stop Circle */}
                         <button
                           type="button"
@@ -10582,7 +9965,7 @@ function KhojoAppContent() {
                                   code: 'D',
                                   name: 'Laxman Jhula',
                                   image:
-                                    'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=300&q=80',
+                                    'photos/photo-1544735716-392fe2489ffa.jpg',
                                   x: 46,
                                   y: 58
                                 }
@@ -10603,53 +9986,33 @@ function KhojoAppContent() {
                 )}
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5P: BOOKINGS & EXPENSES SUMMARY + PAYMENT OPTIONS SHEET
             ============================================================ */}
             {screen === 'tripBookingsCheckout' &&
               (() => {
-                const creditsDiscount = useTripCredits ? 500 : 0;
-                const baseTotal = 29500;
-                const payableAmount = baseTotal - creditsDiscount;
 
-                const handleConfirmTripBooking = (paymentLabel) => {
-                  const displayTripName =
-                    ctTripName.trim() ||
-                    (summaryTripTitle === 'Trip to Rishikesh'
-                      ? 'Weekend at Rishikesh'
-                      : summaryTripTitle);
-
-                  if (useTripCredits) {
-                    setWalletCoinsBalance((prev) => Math.max(0, prev - 500));
-                  }
-
-                  setCreatedTripSuccessName(displayTripName);
-                  setMyUpcomingTripsList((prev) => {
-                    const alreadyExists = prev.some((t) => t.title === displayTripName);
-                    if (alreadyExists) return prev;
-                    return [
-                      {
-                        id: `mytrip-paid-${Date.now()}`,
-                        status: 'Confirmed',
-                        location: 'Rishikesh, Uttarakhand',
-                        title: displayTripName,
-                        tags: ['Adventure', 'Nature'],
-                        dateRange: '14 Sept 2025 - 18 Sept 2025',
-                        duration: '3D/2N',
-                        time: '03:00PM',
-                        image:
-                          'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=900&q=80'
-                      },
-                      ...prev
-                    ];
-                  });
+                const baseTotal=(costs?costs.reduce((v,c)=>v+Number(c[2]),0):12000+10000+10000+1400+4000+1200+500)+(gear?1400:0)
+                const creditsDiscount = useTripCredits ? Math.min(walletCoinsBalance,500,baseTotal) : 0;
+                const payableAmount = Math.max(0,baseTotal-creditsDiscount)
+                const minimum=Math.min(15500,Math.ceil(payableAmount*0.5))
+                const handleConfirmTripBooking = async (paymentLabel) => {
+                  if(savingTrip||writes.current.has('trip')||uncertainPlan===plan.id)return
+                  if(!connected||apiIssue){reconnect();return}
+                  const displayTripName=summaryTripTitle
+                  const amount=paymentLabel==='Minimum Payment'?minimum:paymentLabel==='Partial Payment'?partial:payableAmount
+                  if(!Number.isFinite(amount)||amount<minimum||amount>payableAmount){showToast('Check your payment amount');return}
+                  const pendingBooking={...plan,id:plan.id==='default'?'trip-'+Date.now():plan.id,title:displayTripName,status:'Confirmed',dateRange:range,duration,days:summaryDays,time:'Now',amount,balance:payableAmount-amount}
+                  setSavingTrip(true)
+                  const booked=await saveTrip(pendingBooking).finally(()=>setSavingTrip(false))
+                  if(!booked)return
+                  setPlan(booked);setCreatedTripSuccessName(displayTripName);setReceipt(booked);setDetails(booked);setDraftId(null)
+                  setMyUpcomingTripsList(prev=>[booked,...prev.filter(t=>t.id!==booked.id)])
                   setMyUpcomingIndex(0);
                   setShowPaymentOptionsSheet(false);
                   setScreen('tripSuccess');
-                  showToast(`${paymentLabel} confirmed!`);
+                  showToast('Trip saved. Payment is a demo.');
                 };
-
                 return (
                   <div className="relative flex-1 flex flex-col bg-[#F4F4F6] overflow-hidden -mt-10">
                     {/* Royal Purple Header ("Bookings" + Trip Meta + 3 Count Pills) */}
@@ -10678,7 +10041,6 @@ function KhojoAppContent() {
                           strokeWidth="2"
                         />
                       </svg>
-
                       {/* Top Bar: Back Chevron + Centered Underlined "Bookings" */}
                       <div className="relative z-10 flex items-center justify-between mb-3.5">
                         <button
@@ -10689,28 +10051,24 @@ function KhojoAppContent() {
                         >
                           <ChevronLeft className="w-6 h-6 stroke-[2.4]" />
                         </button>
-
                         <div className="flex-1 mx-4 text-center border-b border-white/35 pb-1.5">
                           <h1 className="text-[16.5px] font-bold tracking-tight">
                             Bookings
                           </h1>
                         </div>
-
                         <div className="w-6" />
                       </div>
-
                       {/* Trip Title & Subtitle */}
                       <div className="relative z-10">
                         <h2 className="text-[19px] font-semibold tracking-tight leading-tight">
                           {summaryTripTitle}
                         </h2>
                         <p className="text-[11px] text-white/80 mt-0.5">
-                          3D/2N • 2 Travelers • 14-18 Sept
+                          {tripMeta}
                         </p>
-
                         {/* 3 White Rounded Count Pills */}
                         <div className="flex items-center gap-2 mt-3">
-                          {['3 Hotels', '2 Flights', '4 Activites'].map((pill) => (
+                          {tripPills.map((pill) => (
                             <span
                               key={pill}
                               className="px-3 py-1 rounded-lg bg-white text-[#141318] text-[10.5px] font-semibold shadow-2xs"
@@ -10721,22 +10079,25 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     </div>
-
                     {/* Scrollable Expenses Summary Card */}
                     <div className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-24 scrollbar-none">
                       <div className="bg-white rounded-2xl p-4 shadow-xs border border-gray-100">
                         <h3 className="text-[15.5px] font-bold text-[#141318] pb-2.5 border-b border-gray-200">
                           Expenses Summary
                         </h3>
-
                         <div className="space-y-3.5 pt-3 text-[12px]">
-                          {/* Accommodation */}
+                           {costs?<div className="space-y-3">
+                              {costs.length===0&&<p>No bookings selected. You can save this itinerary without payment.</p>}
+                              {costs.map(([key,label,cost])=><div key={key} className="flex justify-between gap-2"><span>{label}</span><strong>₹{cost.toLocaleString('en-IN')}</strong></div>)}
+                              {gear&&<div className="flex justify-between"><span>Backpack · 40L</span><strong>₹1,400</strong></div>}
+                              <p className="text-gray-500">Sample prices include taxes.</p>
+                            </div>:<>
                           <div>
                             <div className="text-[12.5px] font-semibold text-[#141318] mb-1">
                               Accommodation
                             </div>
                             <div className="flex items-center justify-between text-[#555761] py-0.5">
-                              <span>Rishikesh Guest House</span>
+                              <span>{plan.city} Guest House</span>
                               <span>₹12,000/-</span>
                             </div>
                             <div className="flex items-center justify-between text-[#555761] py-0.5">
@@ -10744,22 +10105,20 @@ function KhojoAppContent() {
                               <span>₹10,000/-</span>
                             </div>
                           </div>
-
                           {/* Transport */}
                           <div>
                             <div className="text-[12.5px] font-semibold text-[#141318] mb-1">
                               Transport
                             </div>
                             <div className="flex items-center justify-between text-[#555761] py-0.5">
-                              <span>Indigo Airlines [BOM-GOI]</span>
+                              <span>Transfer to {plan.city}</span>
                               <span>₹10,000/-</span>
                             </div>
                             <div className="flex items-center justify-between text-[#555761] py-0.5">
-                              <span>Vande Bharat Express [GOI-BOM]</span>
+                              <span>Return to {plan.from}</span>
                               <span>₹1,400/-</span>
                             </div>
                           </div>
-
                           {/* Activities */}
                           <div>
                             <div className="text-[12.5px] font-semibold text-[#141318] mb-1">
@@ -10770,7 +10129,6 @@ function KhojoAppContent() {
                               <span>₹4,000/-</span>
                             </div>
                           </div>
-
                           {/* Items */}
                           <div>
                             <div className="text-[12.5px] font-semibold text-[#141318] mb-1">
@@ -10780,14 +10138,14 @@ function KhojoAppContent() {
                               <span>Hoodie</span>
                               <span>₹1,200/-</span>
                             </div>
+                            {gear&&<div className="flex justify-between text-xs"><span>Backpack · 40L</span><span>₹1,400/-</span></div>}
                           </div>
-
                           {/* GST Row with Top & Bottom Dividers */}
                           <div className="py-2.5 border-t border-b border-gray-200 flex items-center justify-between text-[#555761]">
                             <span>GST</span>
                             <span>₹500/-</span>
                           </div>
-
+                          </>}
                           {/* Total & Credits Used */}
                           <div className="space-y-1">
                             <div className="flex items-center justify-between text-[13px] font-bold text-[#141318]">
@@ -10801,7 +10159,6 @@ function KhojoAppContent() {
                               </span>
                             </div>
                           </div>
-
                           {/* Payable Amount Row */}
                           <div className="pt-2.5 border-t border-gray-200 flex items-center justify-between">
                             <span className="text-[13px] font-bold text-[#141318]">
@@ -10814,7 +10171,7 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     </div>
-
+                    {!payableAmount&&<div className="absolute inset-x-0 bottom-24 z-30">{connectionPanel(true)}</div>}
                     {/* Sticky White Bottom Checkout Bar ("12,500k • Use Credits?" + "Proceed to Payment") */}
                     <div className="absolute bottom-0 inset-x-0 z-20 bg-white border-t border-gray-200 px-4 pt-3 pb-4 flex items-center justify-between gap-3">
                       <div className="shrink-0">
@@ -10826,10 +10183,9 @@ function KhojoAppContent() {
                             k
                           </span>
                         </div>
-
                         <button
                           type="button"
-                          onClick={() => setUseTripCredits(!useTripCredits)}
+                          onClick={() => showToast('Coin redemption is unavailable in demo checkout')}
                           className="flex items-center gap-1.5 mt-1.5 text-left"
                         >
                           <span
@@ -10842,67 +10198,74 @@ function KhojoAppContent() {
                             {useTripCredits && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                           </span>
                           <span className="text-[11px] font-medium text-[#3B3C42]">
-                            Use Credits?
+                            Demo only
                           </span>
                         </button>
                       </div>
-
                       <button
                         type="button"
-                        onClick={() => setShowPaymentOptionsSheet(true)}
+                        onClick={()=>{if(!payableAmount){handleConfirmTripBooking("Itinerary");return}setPartial(Math.ceil((payableAmount+minimum)/2));setShowPaymentOptionsSheet(true)}}
                         style={{
                           background:
                             'linear-gradient(90deg, #F58220 0%, #EA5B0C 100%)'
                         }}
                         className="flex-1 py-3 rounded-xl text-white text-[13px] font-bold shadow-md active:scale-[0.99] transition-transform"
                       >
-                        Proceed to Payment
+                        {payableAmount?"Preview demo payment":"Confirm itinerary"}
                       </button>
                     </div>
-
                     {/* Payment Tier Bottom Sheet Overlay ("Minimum Payment" / "Partial Payment" / "Full Payment") */}
                     {showPaymentOptionsSheet && (
                       <div
-                        onClick={() => setShowPaymentOptionsSheet(false)}
+                        onClick={() => {if(!savingTrip)setShowPaymentOptionsSheet(false)}}
                         className="absolute inset-0 z-50 bg-black/50 backdrop-blur-[2.5px] flex flex-col justify-end"
                       >
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="bg-white rounded-t-[28px] px-4 pt-6 pb-16 shadow-2xl space-y-2.5"
+                          className="bg-white rounded-t-[28px] px-4 pt-6 pb-9 shadow-2xl space-y-2.5 max-h-full overflow-y-auto"
                         >
-                          {/* 1. Minimum Payment */}
+                      <h3 className="text-center font-bold">Simulate payment</h3>
+                      <p className="text-center text-xs text-gray-600">Demo only. No money will be charged.</p>
+                          {connectionPanel(true)}
+                      {/* 1. Minimum Payment */}
                           <button
                             type="button"
+                            disabled={!connected||!!apiIssue||savingTrip||uncertainPlan===plan.id}
+                            style={{opacity:(!connected||apiIssue||savingTrip||uncertainPlan===plan.id)?0.5:1}}
                             onClick={() => handleConfirmTripBooking('Minimum Payment')}
                             className="w-full py-2.5 px-4 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 flex flex-col items-center justify-center text-center transition-colors"
                           >
                             <span className="text-[13px] font-bold text-[#141318] leading-tight">
-                              ₹15,500/-
+                              ₹{minimum.toLocaleString("en-IN")}/-
                             </span>
                             <span className="text-[10.5px] text-[#3B3C42] mt-0.5">
                               Minimum Payment
                             </span>
                           </button>
-
+                      <label className="block text-xs font-medium">Partial amount (₹)
+                        <input className="w-full rounded-lg border text-base p-2 mt-1" type="number" disabled={savingTrip} min={minimum} max={payableAmount} value={partial||''} onChange={e=>setPartial(Number(e.target.value))}/>
+                      </label>
                           {/* 2. Partial Payment */}
                           <button
                             type="button"
+                            disabled={!connected||!!apiIssue||savingTrip||uncertainPlan===plan.id}
+                            style={{opacity:(!connected||apiIssue||savingTrip||uncertainPlan===plan.id)?0.5:1}}
                             onClick={() => handleConfirmTripBooking('Partial Payment')}
                             className="w-full py-2.5 px-4 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 flex flex-col items-center justify-center text-center transition-colors"
                           >
                             <span className="text-[13px] font-bold text-[#141318] leading-tight">
-                              ₹15,500-{payableAmount.toLocaleString('en-IN')}/-
+                          ₹{partial.toLocaleString('en-IN')}/-
                             </span>
                             <span className="text-[10.5px] text-[#3B3C42] mt-0.5">
                               Partial Payment
                             </span>
                           </button>
-
                           {/* 3. Full Payment (Saffron Orange Gradient Button) */}
                           <button
                             type="button"
+                            disabled={!connected||!!apiIssue||savingTrip||uncertainPlan===plan.id}
                             onClick={() => handleConfirmTripBooking('Full Payment')}
-                            style={{
+                            style={{opacity:(!connected||apiIssue||savingTrip||uncertainPlan===plan.id)?0.5:1,
                               background:
                                 'linear-gradient(90deg, #F58220 0%, #EA5B0C 100%)'
                             }}
@@ -10921,7 +10284,6 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
             {/* ============================================================
                 SCREEN 5Q: TRIP CREATED SUCCESSFULLY CONFIRMATION SCREEN
             ============================================================ */}
@@ -10942,7 +10304,6 @@ function KhojoAppContent() {
                     <circle cx="60" cy="60" r="42" stroke="#FFFFFF" strokeWidth="2" />
                     <circle cx="60" cy="60" r="56" stroke="#FFFFFF" strokeWidth="1.2" />
                   </svg>
-
                   <button
                     type="button"
                     onClick={() => setScreen('tripBookingsCheckout')}
@@ -10951,14 +10312,12 @@ function KhojoAppContent() {
                   >
                     <ChevronLeft className="w-6 h-6 stroke-[2.4]" />
                   </button>
-
                   <h1 className="relative z-10 text-[20px] font-bold tracking-tight">
-                    Store
+                    Booking confirmation
                   </h1>
                 </div>
-
                 {/* Main Confirmation Body */}
-                <div className="flex-1 flex flex-col justify-between px-5 pt-7 pb-6">
+                <div className="flex-1 flex flex-col justify-between px-5 pt-7 pb-6 overflow-y-auto scrollbar-none">
                   {/* Top Emerald Scalloped Checkmark Badge + "Trip Created Successfully" */}
                   <div className="flex items-center justify-center gap-3.5">
                     <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
@@ -10970,14 +10329,12 @@ function KhojoAppContent() {
                       </svg>
                       <Check className="w-7 h-7 text-white stroke-[3.5] absolute -mt-1" />
                     </div>
-
                     <h2 className="text-[21px] font-extrabold text-[#141318] leading-[1.2]">
                       Trip Created
                       <br />
                       Successfully
                     </h2>
                   </div>
-
                   {/* Center Custom Vector Travel Illustration (Peach Circle + Airplane + Traveler with Orange Suitcase) */}
                   <div className="my-auto flex flex-col items-center">
                     <svg
@@ -10998,10 +10355,8 @@ function KhojoAppContent() {
                           <stop offset="100%" stopColor="#F6F6F8" stopOpacity="0.2" />
                         </linearGradient>
                       </defs>
-
                       {/* Warm Peach Circle Backdrop */}
                       <circle cx="160" cy="134" r="112" fill="url(#tripSuccessPeach)" />
-
                       {/* Commercial Airplane Flying Up-Right */}
                       <g transform="translate(46, 56) rotate(-14)">
                         {/* Fuselage */}
@@ -11031,7 +10386,6 @@ function KhojoAppContent() {
                         {/* Cockpit */}
                         <path d="M82 18.5L89 20.5L82 21.5Z" fill="#27272A" />
                       </g>
-
                       {/* Traveler Walking Right Pulling Orange Carry-On Suitcase */}
                       <g transform="translate(92, 68)">
                         {/* Suitcase Handle */}
@@ -11059,7 +10413,6 @@ function KhojoAppContent() {
                           stroke="#3B364C"
                           strokeWidth="3"
                         />
-
                         {/* Orange Suitcase Body */}
                         <g transform="translate(14, 76) rotate(14)">
                           <rect
@@ -11081,21 +10434,18 @@ function KhojoAppContent() {
                           <circle cx="8" cy="67" r="3.5" fill="#2E2A3B" />
                           <circle cx="34" cy="67" r="3.5" fill="#2E2A3B" />
                         </g>
-
                         {/* Traveler Head & Dark Bob Hair */}
                         <circle cx="96" cy="22" r="13" fill="#9E6B6B" />
                         <path
                           d="M84 18C84 6 108 6 112 22C108 21 98 20 92 24C88 26 84 22 84 18Z"
                           fill="#252233"
                         />
-
                         {/* Back Arm Holding Suitcase Handle */}
                         <path
                           d="M84 42L52 62L48 56L78 36Z"
                           fill="#353145"
                         />
                         <circle cx="48" cy="59" r="4.5" fill="#9E6B6B" />
-
                         {/* Inner Light Shirt + Navy Blazer */}
                         <path d="M88 38H106L108 76H86L88 38Z" fill="#E4E4E7" />
                         <path
@@ -11106,14 +10456,12 @@ function KhojoAppContent() {
                           d="M102 38C108 36 114 40 116 46L114 86L98 86L102 38Z"
                           fill="#2E2A3B"
                         />
-
                         {/* Front Swinging Arm */}
                         <path
                           d="M110 42L134 76L127 80L104 48Z"
                           fill="#353145"
                         />
                         <circle cx="132" cy="80" r="4.5" fill="#9E6B6B" />
-
                         {/* Walking Trousers & Shoes */}
                         <path
                           d="M88 76L72 134H83L102 88L122 136H134L112 76H88Z"
@@ -11125,13 +10473,12 @@ function KhojoAppContent() {
                         <path d="M120 136H136L140 144H120V136Z" fill="#252233" />
                       </g>
                     </svg>
-
                     <p className="text-center text-[11.5px] text-[#555761] leading-relaxed max-w-[270px] mt-1">
-                      Your Trip &ldquo;{createdTripSuccessName}&rdquo; has been created.
-                      You can view it in your trips or continue exploring
+                      &ldquo;{createdTripSuccessName}&rdquo; has been added to My trips.
+                      
                     </p>
+                    {receipt&&<p className="text-center mt-1 text-xs font-semibold text-purple-900">Demo paid ₹{receipt.amount.toLocaleString('en-IN')} · Balance ₹{receipt.balance.toLocaleString('en-IN')}</p>}
                   </div>
-
                   {/* Two Stacked Bottom Action Buttons ("Return Home" + "View Trip") */}
                   <div className="space-y-2.5 pt-3">
                     <button
@@ -11148,10 +10495,10 @@ function KhojoAppContent() {
                     >
                       Return Home
                     </button>
-
                     <button
                       type="button"
                       onClick={() => {
+                        setDetails(receipt)
                         setViewTripSubTab('overview');
                         setViewTripHeroIdx(0);
                         setScreen('viewTrip');
@@ -11164,7 +10511,6 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5R: VIEW TRIP DETAIL PAGE ("Unraveling Rishikesh")
             ============================================================ */}
@@ -11173,36 +10519,31 @@ function KhojoAppContent() {
                 const heroGallery = [
                   {
                     id: 'vt-img-1',
-                    url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=900&q=80',
+                    url: 'photos/photo-1544735716-392fe2489ffa.jpg',
                     thumb:
-                      'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=200&q=80'
+                      'photos/photo-1544735716-392fe2489ffa.jpg'
                   },
                   {
                     id: 'vt-img-2',
-                    url: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=900&q=80',
+                    url: 'photos/photo-1545324418-cc1a3fa10c00.jpg',
                     thumb:
-                      'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=200&q=80'
+                      'photos/photo-1545324418-cc1a3fa10c00.jpg'
                   },
                   {
                     id: 'vt-img-3',
-                    url: 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80',
+                    url: 'photos/photo-1520250497591-112f2f40a3f4.jpg',
                     thumb:
-                      'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=200&q=80'
+                      'photos/photo-1520250497591-112f2f40a3f4.jpg'
                   },
                   {
                     id: 'vt-img-4',
-                    url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80',
+                    url: 'photos/photo-1464822759023-fed622ff2c3b.jpg',
                     thumb:
-                      'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=200&q=80'
+                      'photos/photo-1464822759023-fed622ff2c3b.jpg'
                   }
                 ];
-
-                const tripHeading =
-                  createdTripSuccessName &&
-                  createdTripSuccessName !== 'Weekend at Rishikesh'
-                    ? createdTripSuccessName
-                    : 'Unraveling Rishikesh';
-
+                if(details?.image)heroGallery[0]={...heroGallery[0],url:details.image,thumb:details.image}
+                const tripHeading=details?.title||'Unraveling Rishikesh';
                 return (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                     {/* Scrollable Trip Detail Viewport */}
@@ -11215,7 +10556,6 @@ function KhojoAppContent() {
                           className="w-full h-full object-cover transition-all duration-300"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/35" />
-
                         {/* Top-Left White Back Chevron + Top-Right Notifications, Chat & Profile Icons */}
                         <div className="absolute top-11 inset-x-3.5 z-20 flex items-center justify-between">
                           <button
@@ -11226,7 +10566,6 @@ function KhojoAppContent() {
                           >
                             <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
                           </button>
-
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
@@ -11237,7 +10576,6 @@ function KhojoAppContent() {
                               <Bell className="w-4 h-4 stroke-[2.1]" />
                               <span className="absolute top-1 right-1.5 w-1.5 h-1.5 rounded-full bg-[#F58220]" />
                             </button>
-
                             <button
                               type="button"
                               onClick={() => {
@@ -11250,7 +10588,6 @@ function KhojoAppContent() {
                             >
                               <MessageCircle className="w-4 h-4 stroke-[2.1]" />
                             </button>
-
                             <button
                               type="button"
                               onClick={() => {
@@ -11269,7 +10606,6 @@ function KhojoAppContent() {
                             </button>
                           </div>
                         </div>
-
                         {/* Right Vertical Stack of 4 Photo Thumbnails (+20 on 4th) */}
                         <div className="absolute top-[86px] right-3 flex flex-col gap-1.5 z-10">
                           {heroGallery.map((item, idx) => {
@@ -11311,16 +10647,14 @@ function KhojoAppContent() {
                             );
                           })}
                         </div>
-
                         {/* Bottom-Left Hero Title, Tagline & 4.8 Rating Stars */}
                         <div className="absolute bottom-8 left-4 right-16 text-white">
                           <h1 className="text-[23px] font-extrabold leading-tight tracking-tight">
-                            Rishikesh,
+                            {tripCity}
                           </h1>
                           <p className="text-[14.5px] font-medium text-white/95 leading-snug">
-                            The yoga capital of India
+                            {details?(details.from?'From '+details.from:details.tags.join(' · ')):'The yoga capital of India'}
                           </p>
-
                           <div className="flex items-center gap-1.5 mt-1.5">
                             <span className="text-[12px] font-semibold text-white/90 mr-0.5">
                               4.8
@@ -11335,7 +10669,6 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       </div>
-
                       {/* Overlapping White Rounded Content Sheet */}
                       <div className="relative z-10 bg-white rounded-t-[24px] -mt-5 px-4 pt-5 space-y-4">
                         {/* Trip Title ("Unraveling Rishikesh"), Meta & Share Icon */}
@@ -11346,17 +10679,16 @@ function KhojoAppContent() {
                                 {tripHeading}
                               </h2>
                               <p className="text-[12px] text-[#555761] mt-1">
-                                2 Travelers - 3D/2N
+                                {details?.people||'2 Travelers'} · {details?.duration||'3D/2N'}
                               </p>
                               <p className="text-[12px] text-[#555761] mt-0.5">
-                                24 Sept - 28 Sept
+                                {details?.dateRange||'14 Sept – 16 Sept'}
                               </p>
                             </div>
-
                             <button
                               type="button"
                               onClick={() =>
-                                showToast('Trip itinerary link copied to share!')
+                                setShare(tripHeading+' · '+(details?.dateRange||'14–16 Sept'))
                               }
                               aria-label="Share trip"
                               className="p-1.5 text-[#8E9099] hover:text-[#141318]"
@@ -11364,10 +10696,9 @@ function KhojoAppContent() {
                               <Share2 className="w-4 h-4 stroke-[2.2]" />
                             </button>
                           </div>
-
                           {/* Outlined Tag Pills ("Adventure", "Spiritual", "Nature", "Yoga") */}
                           <div className="flex flex-wrap items-center gap-1.5 mt-3">
-                            {['Adventure', 'Spiritual', 'Nature', 'Yoga'].map((tag) => (
+                            {(details?.tags||['Adventure', 'Spiritual', 'Nature', 'Yoga']).map((tag) => (
                               <span
                                 key={tag}
                                 className="px-3 py-1 rounded-lg border border-gray-200 bg-white text-[11px] font-medium text-[#3B3C42]"
@@ -11377,16 +10708,16 @@ function KhojoAppContent() {
                             ))}
                           </div>
                         </div>
-
                         {/* SUB-TAB 1: OVERVIEW (Default — Matches Both Figma Screenshots) */}
                         {viewTripSubTab === 'overview' && (
                           <>
                             {/* Discover Rishikesh Description */}
                             <div>
                               <h3 className="text-[14.5px] font-bold text-[#141318] mb-1.5">
-                                Discover Rishikesh
+                              Discover {tripCity}
                               </h3>
                               <p className="text-[11.5px] text-[#555761] leading-[1.52]">
+                              {tripCity!=='Rishikesh'?<>Your trip to {tripCity} includes {details?.tags?.join(' and ').toLowerCase()} experiences. Use the tabs below to explore the sample itinerary and reviews.</>:<>
                                 Rishikesh is a city in India&apos;s northern state of
                                 Uttarakhand, in the Himalayan foothills beside the Ganges
                                 River. The river is considered holy, and the city is
@@ -11395,15 +10726,14 @@ function KhojoAppContent() {
                                 the eastern bank around Swarg Ashram, a traffic-free
                                 alcohol-free and vegetarian enclave upstream from
                                 Rishikesh town.
+                              </>}
                               </p>
                             </div>
-
                             {/* Your Groupmates Horizontal Cards + "+" Add Card */}
                             <div className="pt-1">
                               <h3 className="text-[14.5px] font-bold text-[#141318] mb-2.5">
                                 Your Groupmates
                               </h3>
-
                               <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
                                 {viewTripGroupmates.map((member) => {
                                   const isConnected = !!viewTripConnected[member.id];
@@ -11418,7 +10748,6 @@ function KhojoAppContent() {
                                         className="w-full h-full object-cover"
                                       />
                                       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-
                                       {/* Top-Right Close "x" */}
                                       <button
                                         type="button"
@@ -11432,7 +10761,6 @@ function KhojoAppContent() {
                                       >
                                         <X className="w-3.5 h-3.5 stroke-[2.4]" />
                                       </button>
-
                                       <div className="absolute inset-x-2 bottom-2 text-white">
                                         <div className="flex items-end justify-between gap-1 mb-1.5">
                                           <div className="min-w-0">
@@ -11443,7 +10771,6 @@ function KhojoAppContent() {
                                               {member.handle}
                                             </div>
                                           </div>
-
                                           {member.isLeader && (
                                             <svg
                                               width="18"
@@ -11459,7 +10786,6 @@ function KhojoAppContent() {
                                             </svg>
                                           )}
                                         </div>
-
                                         <button
                                           type="button"
                                           onClick={() => {
@@ -11485,7 +10811,6 @@ function KhojoAppContent() {
                                     </div>
                                   );
                                 })}
-
                                 {/* Outlined "+" Add Groupmate Card */}
                                 <button
                                   type="button"
@@ -11498,7 +10823,7 @@ function KhojoAppContent() {
                                         handle: '@priya.s',
                                         isLeader: false,
                                         avatar:
-                                          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80'
+                                          'photos/photo-1534528741775-53994a69daeb.jpg'
                                       }
                                     ]);
                                     showToast('Added Priya Singh to your trip squad!');
@@ -11510,13 +10835,11 @@ function KhojoAppContent() {
                                 </button>
                               </div>
                             </div>
-
                             {/* Budget Allocation Sliders */}
                             <div className="pt-1">
                               <h3 className="text-[14.5px] font-bold text-[#141318] mb-3">
                                 Budget Allocation
                               </h3>
-
                               <div className="space-y-3">
                                 {Object.entries(viewTripBudget).map(([label, amount]) => {
                                   const isTotal = label === 'Total';
@@ -11541,7 +10864,6 @@ function KhojoAppContent() {
                                       >
                                         {label}
                                       </span>
-
                                       <div className="relative h-4 flex items-center">
                                         <div className="w-full h-1.5 rounded-full bg-gray-200 overflow-hidden">
                                           <div
@@ -11549,7 +10871,6 @@ function KhojoAppContent() {
                                             className="h-full bg-[#F27D24] rounded-full"
                                           />
                                         </div>
-
                                         <input
                                           type="range"
                                           min={isTotal ? 10000 : 2000}
@@ -11565,7 +10886,6 @@ function KhojoAppContent() {
                                           aria-label={`${label} budget`}
                                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
                                         />
-
                                         <div
                                           style={{
                                             left: `calc(${pct}% - 7px)`
@@ -11573,7 +10893,6 @@ function KhojoAppContent() {
                                           className="absolute w-3.5 h-3.5 rounded-full bg-white border-[2px] border-[#4B1D8C] shadow-xs pointer-events-none z-10"
                                         />
                                       </div>
-
                                       <span
                                         className={`text-right text-[12.5px] ${
                                           isTotal
@@ -11588,13 +10907,12 @@ function KhojoAppContent() {
                                 })}
                               </div>
                             </div>
-
                             {/* Primary Bottom CTA: "Plan your Rishikesh trip now" */}
                             <div className="pt-3">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setSummaryTripTitle('Trip to Rishikesh');
+                                  setPlan(details?{...defaultPlan,...details}:defaultPlan);setSummaryDays(details?.days||makeDays(defaultPlan.start,3));setSummaryTripTitle(details?.title||'Trip to Rishikesh');
                                   setSummaryViewMode('list');
                                   setSummaryDayTab(0);
                                   setScreen('tripSummary');
@@ -11605,19 +10923,17 @@ function KhojoAppContent() {
                                 }}
                                 className="w-full py-3 rounded-xl text-white text-[13.5px] font-bold shadow-md active:scale-[0.99] transition-transform"
                               >
-                                Plan your Rishikesh trip now
+                                Plan your {tripCity} trip
                               </button>
                             </div>
                           </>
                         )}
-
                         {/* SUB-TAB 2: THINGS TO DO IN RISHIKESH (Checked Square Icon) */}
                         {viewTripSubTab === 'checklist' && (
                           <div className="space-y-3">
                             <h3 className="text-[15px] font-bold text-[#141318]">
-                              Things to do in Rishikesh
+                              Things to do in {tripCity}
                             </h3>
-
                             {/* Staggered 2-Column Masonry Story Cards */}
                             <div className="grid grid-cols-2 gap-2.5 items-start">
                               {/* Left Column */}
@@ -11626,26 +10942,26 @@ function KhojoAppContent() {
                                   {
                                     id: 'ttd-1',
                                     image:
-                                      'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=500&q=80',
+                                      'photos/photo-1432405972618-c60b0225b8f9.jpg',
                                     imgHeight: 'h-44',
                                     snippet:
                                       'Amazing hidden waterfall trek near Munnar!...',
                                     author: 'Priya Sharma',
                                     handle: '@priyatravels',
                                     avatar:
-                                      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80'
+                                      'photos/photo-1544005313-94ddf0286df2.jpg'
                                   },
                                   {
                                     id: 'ttd-3',
                                     image:
-                                      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=500&q=80',
+                                      'photos/photo-1507525428034-b723cf961d3e.jpg',
                                     imgHeight: 'h-56',
                                     snippet:
                                       'tranquility of evening beach walks at Gokarna...',
                                     author: 'Radha Gupta',
                                     handle: '@priyatravels',
                                     avatar:
-                                      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+                                      'photos/photo-1534528741775-53994a69daeb.jpg'
                                   }
                                 ].map((card) => (
                                   <div
@@ -11689,33 +11005,32 @@ function KhojoAppContent() {
                                   </div>
                                 ))}
                               </div>
-
                               {/* Right Column */}
                               <div className="space-y-2.5">
                                 {[
                                   {
                                     id: 'ttd-2',
                                     image:
-                                      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=500&q=80',
+                                      'photos/photo-1507525428034-b723cf961d3e.jpg',
                                     imgHeight: 'h-56',
                                     snippet:
                                       'tranquility of evening beach walks at Gokarna...',
                                     author: 'Rohan Sharma',
                                     handle: '@priyatravels',
                                     avatar:
-                                      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
+                                      'photos/photo-1500648767791-00dcc994a43e.jpg'
                                   },
                                   {
                                     id: 'ttd-4',
                                     image:
-                                      'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=500&q=80',
+                                      'photos/photo-1432405972618-c60b0225b8f9.jpg',
                                     imgHeight: 'h-44',
                                     snippet:
                                       'Amazing hidden waterfall trek near Munnar!...',
                                     author: 'Ravi Tripathi',
                                     handle: '@priyatravels',
                                     avatar:
-                                      'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80'
+                                      'photos/photo-1506794778202-cad84cf45f1d.jpg'
                                   }
                                 ].map((card) => (
                                   <div
@@ -11760,13 +11075,12 @@ function KhojoAppContent() {
                                 ))}
                               </div>
                             </div>
-
                             {/* Primary Bottom CTA */}
                             <div className="pt-2">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setSummaryTripTitle('Trip to Rishikesh');
+                                  setPlan(details?{...defaultPlan,...details}:defaultPlan);setSummaryDays(details?.days||makeDays(defaultPlan.start,3));setSummaryTripTitle(details?.title||'Trip to Rishikesh');
                                   setSummaryViewMode('list');
                                   setSummaryDayTab(0);
                                   setScreen('tripSummary');
@@ -11777,12 +11091,11 @@ function KhojoAppContent() {
                                 }}
                                 className="w-full py-3 rounded-xl text-white text-[13.5px] font-bold shadow-md active:scale-[0.99] transition-transform"
                               >
-                                Plan your Rishikesh trip now
+                                Plan your {tripCity} trip
                               </button>
                             </div>
                           </div>
                         )}
-
                         {/* SUB-TAB 3: MUST VISIT IN RISHIKESH & VISIT BY CATEGORY (Lollipop Pin Icon) */}
                         {viewTripSubTab === 'map' &&
                           (() => {
@@ -11798,7 +11111,6 @@ function KhojoAppContent() {
                               'Wildlife',
                               'Free'
                             ];
-
                             const rishikeshSpots = [
                               {
                                 id: 'spot-casa',
@@ -11808,7 +11120,7 @@ function KhojoAppContent() {
                                 iconType: 'food',
                                 tags: ['Food', 'Photography'],
                                 image:
-                                  'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=500&q=80'
+                                  'photos/photo-1554118811-1e0d58224f24.jpg'
                               },
                               {
                                 id: 'spot-river',
@@ -11818,7 +11130,7 @@ function KhojoAppContent() {
                                 iconType: 'walk',
                                 tags: ['Adventure', 'Nature', 'Free'],
                                 image:
-                                  'https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=500&q=80'
+                                  'photos/photo-1551632811-561732d1e306.jpg'
                               },
                               {
                                 id: 'spot-museum',
@@ -11828,7 +11140,7 @@ function KhojoAppContent() {
                                 iconType: 'museum',
                                 tags: ['Culture', 'History'],
                                 image:
-                                  'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=500&q=80'
+                                  'photos/photo-1513635269975-59663e0ac1ad.jpg'
                               },
                               {
                                 id: 'spot-skate',
@@ -11838,35 +11150,33 @@ function KhojoAppContent() {
                                 iconType: 'museum',
                                 tags: ['Adventure', 'Photography'],
                                 image:
-                                  'https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e?auto=format&fit=crop&w=500&q=80'
+                                  'photos/photo-1520045892732-304bc3ac5d8e.jpg'
                               }
                             ].filter(
                               (sp) =>
                                 viewTripSpotCategory === 'Show All' ||
                                 sp.tags.includes(viewTripSpotCategory)
-                            );
-
+                              ).sort((a,b)=>viewTripSpotSort==='Free First'?Number(b.price==='Free')-Number(a.price==='Free'):viewTripSpotSort==='Top Rated'?['spot-river','spot-casa','spot-museum','spot-skate'].indexOf(a.id)-['spot-river','spot-casa','spot-museum','spot-skate'].indexOf(b.id):0);
                             return (
                               <div className="space-y-4">
-                                {/* Must Visit In Rishikesh Hero Card */}
+                                {/* Destination Hero Card */}
+                                  {extras[tripCity]?.length>0&&<p className="text-sm font-bold text-purple-900">In your itinerary · {extras[tripCity].join(', ')}</p>}
                                 <div>
                                   <h3 className="text-[15px] font-bold text-[#141318] mb-2.5">
-                                    Must Visit In Rishikesh
+                                    Must Visit In {tripCity}
                                   </h3>
-
                                   <div
                                     onClick={() =>
-                                      showToast('Added Laxman Jhula Bridge to itinerary!')
+                                      toggleExtra('Laxman Jhula Bridge')
                                     }
                                     className="relative h-[146px] rounded-2xl overflow-hidden shadow-xs cursor-pointer group"
                                   >
                                     <img
-                                      src="https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=900&q=80"
+                                      src="photos/photo-1544735716-392fe2489ffa.jpg"
                                       alt="Laxman Jhula Bridge"
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-
                                     <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between text-white">
                                       <div>
                                         <div className="flex items-center gap-1 text-[9.5px] text-white/90">
@@ -11880,7 +11190,6 @@ function KhojoAppContent() {
                                           06:00AM - 09:00PM
                                         </p>
                                       </div>
-
                                       <div className="text-right leading-none">
                                         <span className="text-[13px] font-extrabold">
                                           ₹200/
@@ -11892,14 +11201,12 @@ function KhojoAppContent() {
                                     </div>
                                   </div>
                                 </div>
-
                                 {/* Visit By Category + Sort Dropdown + Filter Pills */}
                                 <div className="space-y-2.5">
                                   <div className="flex items-center justify-between">
                                     <h3 className="text-[15px] font-bold text-[#141318]">
                                       Visit By Category
                                     </h3>
-
                                     <select
                                       value={viewTripSpotSort}
                                       onChange={(e) => setViewTripSpotSort(e.target.value)}
@@ -11911,7 +11218,6 @@ function KhojoAppContent() {
                                       <option value="Free First">Free First</option>
                                     </select>
                                   </div>
-
                                   {/* 2-Row Wrap of Category Pills */}
                                   <div className="flex flex-wrap gap-1.5">
                                     {spotCategories.map((cat) => {
@@ -11932,14 +11238,14 @@ function KhojoAppContent() {
                                       );
                                     })}
                                   </div>
-
                                   {/* 2x2 Place Cards Grid */}
                                   <div className="grid grid-cols-2 gap-2.5 pt-1">
+                                {!rishikeshSpots.length&&<button className="text-sm text-purple-800" onClick={()=>setViewTripSpotCategory("Show All")}>Show all places</button>}
                                     {rishikeshSpots.map((spot) => (
                                       <div
                                         key={spot.id}
                                         onClick={() =>
-                                          showToast(`Added ${spot.title} to Rishikesh plan!`)
+                                          toggleExtra(spot.title)
                                         }
                                         className="bg-white rounded-2xl overflow-hidden border border-gray-200/80 shadow-2xs cursor-pointer group"
                                       >
@@ -11950,7 +11256,6 @@ function KhojoAppContent() {
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                           />
                                         </div>
-
                                         <div className="p-2.5 flex items-start gap-2">
                                           {/* Left Category Glyph */}
                                           <div className="mt-0.5 text-[#3B3C42] shrink-0">
@@ -12003,7 +11308,6 @@ function KhojoAppContent() {
                                               </svg>
                                             )}
                                           </div>
-
                                           <div className="flex-1 min-w-0">
                                             <h4 className="text-[11.5px] font-bold text-[#141318] truncate">
                                               {spot.title}
@@ -12022,13 +11326,12 @@ function KhojoAppContent() {
                                     ))}
                                   </div>
                                 </div>
-
                                 {/* Primary Bottom CTA */}
                                 <div className="pt-1">
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSummaryTripTitle('Trip to Rishikesh');
+                                  setPlan(details?{...defaultPlan,...details}:defaultPlan);setSummaryDays(details?.days||makeDays(defaultPlan.start,3));setSummaryTripTitle(details?.title||'Trip to Rishikesh');
                                       setSummaryViewMode('list');
                                       setSummaryDayTab(0);
                                       setScreen('tripSummary');
@@ -12039,13 +11342,12 @@ function KhojoAppContent() {
                                     }}
                                     className="w-full py-3 rounded-xl text-white text-[13.5px] font-bold shadow-md active:scale-[0.99] transition-transform"
                                   >
-                                    Plan your Rishikesh trip now
+                                    Plan your {tripCity} trip
                                   </button>
                                 </div>
                               </div>
                             );
                           })()}
-
                         {/* SUB-TAB 4: RECOMMENDED STAYS & VISIT BY CATEGORY (Home-Person Icon) */}
                         {viewTripSubTab === 'stays' &&
                           (() => {
@@ -12059,18 +11361,17 @@ function KhojoAppContent() {
                               'Open Roof',
                               'Pickup Service'
                             ];
-
                             const rishikeshStayCards = [
                               {
                                 id: 'vt-stay-1',
-                                name: 'Rishikesh Guest House',
-                                address: 'Gandhi Nagar, Rishikesh',
+                                name: tripCity+' Guest House',
+                                address: 'Gandhi Nagar, '+tripCity,
                                 rating: 4,
                                 oldPrice: '₹9500',
                                 price: '₹8500/',
                                 unit: 'night',
                                 image:
-                                  'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80',
+                                  'photos/photo-1611892440504-42a792e24d32.jpg',
                                 tags: [
                                   'Free Wifi',
                                   'Restaurant',
@@ -12082,13 +11383,13 @@ function KhojoAppContent() {
                               {
                                 id: 'vt-stay-2',
                                 name: 'Riverside Villa Stay',
-                                address: 'Gandhi Nagar, Rishikesh',
-                                rating: 4,
+                                address: 'Gandhi Nagar, '+tripCity,
+                                  rating: 5,
                                 oldPrice: '₹9500',
-                                price: '₹8500/',
+                                  price:'₹7900/',
                                 unit: 'night',
                                 image:
-                                  'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80',
+                                  'photos/photo-1520250497591-112f2f40a3f4.jpg',
                                 tags: [
                                   'Free Wifi',
                                   'Restaurant',
@@ -12097,8 +11398,7 @@ function KhojoAppContent() {
                                   'Spa'
                                 ]
                               }
-                            ];
-
+                              ].filter(s=>!viewTripStayAmenity||s.tags.includes(viewTripStayAmenity)).sort((a,b)=>viewTripStaySort==='Top Rated'?b.rating-a.rating:viewTripStaySort.startsWith('Price')?parseInt(a.price.slice(1))-parseInt(b.price.slice(1)):0);
                             return (
                               <div className="space-y-4">
                                 {/* Recommended Stays Hero Card ("Green Homes • Upper Kandoli") */}
@@ -12106,20 +11406,18 @@ function KhojoAppContent() {
                                   <h3 className="text-[15px] font-bold text-[#141318] mb-2.5">
                                     Recommended Stays
                                   </h3>
-
                                   <div
                                     onClick={() =>
-                                      showToast('Green Homes selected for Rishikesh stay!')
+                                      toggleExtra('Green Homes')
                                     }
                                     className="relative h-[146px] rounded-2xl overflow-hidden shadow-xs cursor-pointer group"
                                   >
                                     <img
-                                      src="https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=900&q=80"
+                                      src="photos/photo-1582719508461-905c673771fd.jpg"
                                       alt="Green Homes"
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-
                                     <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between text-white">
                                       <div>
                                         <div className="flex items-center gap-1 text-[9.5px] text-white/90">
@@ -12133,14 +11431,12 @@ function KhojoAppContent() {
                                           Upper Kandoli
                                         </p>
                                       </div>
-
                                       {/* Center Pagination Dots */}
                                       <div className="flex items-center gap-1 mb-1">
                                         <span className="w-1.5 h-1.5 rounded-full bg-white" />
                                         <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
                                         <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
                                       </div>
-
                                       <div className="text-right leading-none">
                                         <span className="text-[13px] font-extrabold">
                                           ₹8500/
@@ -12152,14 +11448,12 @@ function KhojoAppContent() {
                                     </div>
                                   </div>
                                 </div>
-
                                 {/* Visit By Category + Sort + Amenity Pills */}
                                 <div className="space-y-2.5">
                                   <div className="flex items-center justify-between">
                                     <h3 className="text-[15px] font-bold text-[#141318]">
                                       Visit By Category
                                     </h3>
-
                                     <select
                                       value={viewTripStaySort}
                                       onChange={(e) => setViewTripStaySort(e.target.value)}
@@ -12173,7 +11467,6 @@ function KhojoAppContent() {
                                       <option value="Top Rated">Top Rated</option>
                                     </select>
                                   </div>
-
                                   <div className="flex flex-wrap gap-1.5">
                                     {stayAmenities.map((am) => {
                                       const active = viewTripStayAmenity === am;
@@ -12195,9 +11488,9 @@ function KhojoAppContent() {
                                       );
                                     })}
                                   </div>
-
                                   {/* Stay Cards List ("Rishikesh Guest House" + Second Stay Card) */}
                                   <div className="space-y-3 pt-1">
+                                {!rishikeshStayCards.length&&<button className="text-sm text-purple-800" onClick={()=>setViewTripStayAmenity(null)}>No stays match. Clear filter</button>}
                                     {rishikeshStayCards.map((stay) => {
                                       const isSelected = !!viewTripSelectedStays[stay.id];
                                       return (
@@ -12212,7 +11505,6 @@ function KhojoAppContent() {
                                               className="w-full h-full object-cover"
                                             />
                                           </div>
-
                                           <div className="p-3.5">
                                             <div className="flex items-start justify-between gap-2">
                                               <div>
@@ -12223,7 +11515,6 @@ function KhojoAppContent() {
                                                   {stay.address}
                                                 </p>
                                               </div>
-
                                               <div className="text-right">
                                                 <div className="flex items-center justify-end gap-0.5">
                                                   {[1, 2, 3, 4, 5].map((s) => (
@@ -12250,7 +11541,6 @@ function KhojoAppContent() {
                                                 </div>
                                               </div>
                                             </div>
-
                                             <div className="flex items-end justify-between gap-2 mt-2.5">
                                               <div className="flex flex-wrap gap-1.5 max-w-[54%]">
                                                 {stay.tags.map((t) => (
@@ -12262,7 +11552,6 @@ function KhojoAppContent() {
                                                   </span>
                                                 ))}
                                               </div>
-
                                               <div className="flex items-center gap-1.5 shrink-0">
                                                 <button
                                                   type="button"
@@ -12302,13 +11591,12 @@ function KhojoAppContent() {
                                     })}
                                   </div>
                                 </div>
-
                                 {/* Primary Bottom CTA */}
                                 <div className="pt-1">
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setSummaryTripTitle('Trip to Rishikesh');
+                                  setPlan(details?{...defaultPlan,...details}:defaultPlan);setSummaryDays(details?.days||makeDays(defaultPlan.start,3));setSummaryTripTitle(details?.title||'Trip to Rishikesh');
                                       setSummaryViewMode('list');
                                       setSummaryDayTab(0);
                                       setScreen('tripSummary');
@@ -12319,13 +11607,12 @@ function KhojoAppContent() {
                                     }}
                                     className="w-full py-3 rounded-xl text-white text-[13.5px] font-bold shadow-md active:scale-[0.99] transition-transform"
                                   >
-                                    Plan your Rishikesh trip now
+                                    Plan your {tripCity} trip
                                   </button>
                                 </div>
                               </div>
                             );
                           })()}
-
                         {/* SUB-TAB 5: REVIEWS ("Reviews • Newest First") (Star Icon) */}
                         {viewTripSubTab === 'reviews' && (
                           <div className="space-y-4">
@@ -12334,7 +11621,6 @@ function KhojoAppContent() {
                               <h3 className="text-[15.5px] font-bold text-[#141318]">
                                 Reviews
                               </h3>
-
                               <select
                                 value={viewTripReviewSort}
                                 onChange={(e) => setViewTripReviewSort(e.target.value)}
@@ -12345,7 +11631,6 @@ function KhojoAppContent() {
                                 <option value="Highest Rated">Highest Rated</option>
                               </select>
                             </div>
-
                             {/* Review Card 1: Rajesh Kumar with 2x2 Photo Grid (+5 Overlay) */}
                             <article className="pb-3.5 border-b border-gray-200 space-y-2.5">
                               <div className="flex items-center justify-between">
@@ -12364,21 +11649,18 @@ function KhojoAppContent() {
                                     </p>
                                   </div>
                                 </div>
-
                                 <button
                                   type="button"
-                                  onClick={() => showToast('Review options')}
+                                  onClick={() => setOptions('Review')}
                                   className="p-1 text-gray-500 hover:text-[#141318]"
                                 >
                                   <MoreVertical className="w-4 h-4" />
                                 </button>
                               </div>
-
                               <div className="flex items-center justify-between gap-2">
                                 <h5 className="text-[15px] font-bold text-[#141318]">
                                   Rishikesh, Uttarakhand
                                 </h5>
-
                                 <div className="flex items-center gap-0.5 shrink-0">
                                   {[1, 2, 3, 4].map((s) => (
                                     <Star
@@ -12389,23 +11671,20 @@ function KhojoAppContent() {
                                   <Star className="w-3.5 h-3.5 fill-gray-300 text-gray-300" />
                                 </div>
                               </div>
-
                               <div className="text-[10.5px] text-[#6E717A] -mt-1.5">
                                 14th Sept 2025
                               </div>
-
                               <p className="text-[12px] text-[#3B3C42] leading-snug">
                                 This has become my new favorite place in the world.
                                 Amazing mountain views
                               </p>
-
                               {/* 2x2 Photo Grid with "+5" Overlay on Bottom-Right */}
                               <div className="grid grid-cols-2 gap-0.5 rounded-xl overflow-hidden">
                                 {[
-                                  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=500&q=80',
-                                  'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=500&q=80',
-                                  'https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=500&q=80',
-                                  'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=500&q=80'
+                                  'photos/photo-1506744038136-46273834b3fb.jpg',
+                                  'photos/photo-1544735716-392fe2489ffa.jpg',
+                                  'photos/photo-1593693397690-362cb9666fc2.jpg',
+                                  'photos/photo-1505118380757-91f5f5632de0.jpg'
                                 ].map((photoUrl, idx) => (
                                   <div
                                     key={idx}
@@ -12432,7 +11711,6 @@ function KhojoAppContent() {
                                   </div>
                                 ))}
                               </div>
-
                               {/* Like & Share Footer */}
                               <div className="flex items-center justify-between pt-1 text-[#141318]">
                                 <button
@@ -12448,10 +11726,9 @@ function KhojoAppContent() {
                                   <Heart className="w-4 h-4 fill-red-500 text-red-500" />
                                   <span>{500 + (viewTripLikedReviews.rev1 ? 1 : 0)}</span>
                                 </button>
-
                                 <button
                                   type="button"
-                                  onClick={() => showToast('Review shared!')}
+                                  onClick={() => setShare('Travel review · '+tripCity)}
                                   className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#3B3C42] hover:text-[#F58220]"
                                 >
                                   <Share2 className="w-4 h-4" />
@@ -12459,13 +11736,12 @@ function KhojoAppContent() {
                                 </button>
                               </div>
                             </article>
-
                             {/* Review Card 2: Dhruv Sharma */}
                             <article className="pb-2 space-y-2.5">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2.5">
                                   <img
-                                    src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80"
+                                    src="photos/photo-1506794778202-cad84cf45f1d.jpg"
                                     alt="Dhruv Sharma"
                                     className="w-10 h-10 rounded-full object-cover"
                                   />
@@ -12478,21 +11754,18 @@ function KhojoAppContent() {
                                     </p>
                                   </div>
                                 </div>
-
                                 <button
                                   type="button"
-                                  onClick={() => showToast('Review options')}
+                                  onClick={() => setOptions('Review')}
                                   className="p-1 text-gray-500 hover:text-[#141318]"
                                 >
                                   <MoreVertical className="w-4 h-4" />
                                 </button>
                               </div>
-
                               <div className="flex items-center justify-between gap-2">
                                 <h5 className="text-[15px] font-bold text-[#141318]">
                                   Rishikesh, Uttarakhand
                                 </h5>
-
                                 <div className="flex items-center gap-0.5 shrink-0">
                                   {[1, 2, 3, 4].map((s) => (
                                     <Star
@@ -12503,16 +11776,13 @@ function KhojoAppContent() {
                                   <Star className="w-3.5 h-3.5 fill-gray-300 text-gray-300" />
                                 </div>
                               </div>
-
                               <div className="text-[10.5px] text-[#6E717A] -mt-1.5">
                                 14th Sept 2025
                               </div>
-
                               <p className="text-[12px] text-[#3B3C42] leading-snug">
                                 This has become my new favorite place in the world.
                                 Amazing mountain views
                               </p>
-
                               <div className="flex items-center justify-between pt-1 text-[#141318]">
                                 <button
                                   type="button"
@@ -12527,10 +11797,9 @@ function KhojoAppContent() {
                                   <Heart className="w-4 h-4 fill-red-500 text-red-500" />
                                   <span>{500 + (viewTripLikedReviews.rev2 ? 1 : 0)}</span>
                                 </button>
-
                                 <button
                                   type="button"
-                                  onClick={() => showToast('Review shared!')}
+                                  onClick={() => setShare('Travel review · '+tripCity)}
                                   className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#3B3C42] hover:text-[#F58220]"
                                 >
                                   <Share2 className="w-4 h-4" />
@@ -12538,13 +11807,12 @@ function KhojoAppContent() {
                                 </button>
                               </div>
                             </article>
-
                             {/* Primary Bottom CTA */}
                             <div className="pt-1">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setSummaryTripTitle('Trip to Rishikesh');
+                                  setPlan(details?{...defaultPlan,...details}:defaultPlan);setSummaryDays(details?.days||makeDays(defaultPlan.start,3));setSummaryTripTitle(details?.title||'Trip to Rishikesh');
                                   setSummaryViewMode('list');
                                   setSummaryDayTab(0);
                                   setScreen('tripSummary');
@@ -12555,18 +11823,17 @@ function KhojoAppContent() {
                                 }}
                                 className="w-full py-3 rounded-xl text-white text-[13.5px] font-bold shadow-md active:scale-[0.99] transition-transform"
                               >
-                                Plan your Rishikesh trip now
+                                Plan your {tripCity} trip
                               </button>
                             </div>
                           </div>
                         )}
                       </div>
                     </div>
-
                     {/* Floating Orange "+" Create Post Button inside View Trip */}
                     <button
                       type="button"
-                      onClick={() => setScreen('createPost')}
+                      onClick={() => {setStoryMode(false);setScreen('createPost')}}
                       aria-label="Create Post"
                       style={{
                         background: 'linear-gradient(135deg, #F58220 0%, #EA5B0C 100%)'
@@ -12575,9 +11842,8 @@ function KhojoAppContent() {
                     >
                       <Plus className="w-5 h-5 stroke-[2.6]" />
                     </button>
-
                     {/* Floating 6-Icon Pill Bottom Navigation Bar */}
-                    <div className="absolute bottom-3 inset-x-3 z-30">
+                    <div className="k-nav absolute bottom-4 inset-x-3 z-30">
                       <div className="bg-white rounded-full px-4 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.14)] border border-gray-100 flex items-center justify-between">
                         {/* 1. Back Arrow */}
                         <button
@@ -12591,7 +11857,6 @@ function KhojoAppContent() {
                         >
                           <ArrowLeft className="w-5 h-5 stroke-[2]" />
                         </button>
-
                         {/* 2. Search-Location Pin Icon (Active Orange) */}
                         <button
                           type="button"
@@ -12618,7 +11883,6 @@ function KhojoAppContent() {
                             <path d="M11 8a2.5 2.5 0 0 1 2.5 2.5c0 2-2.5 4.5-2.5 4.5S8.5 12.5 8.5 10.5A2.5 2.5 0 0 1 11 8z" />
                           </svg>
                         </button>
-
                         {/* 3. Checked Square Icon */}
                         <button
                           type="button"
@@ -12644,7 +11908,6 @@ function KhojoAppContent() {
                             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
                           </svg>
                         </button>
-
                         {/* 4. Round Lollipop Map Pin Icon */}
                         <button
                           type="button"
@@ -12670,7 +11933,6 @@ function KhojoAppContent() {
                             <line x1="12" y1="14" x2="12" y2="21" />
                           </svg>
                         </button>
-
                         {/* 5. Home-Person Icon */}
                         <button
                           type="button"
@@ -12697,7 +11959,6 @@ function KhojoAppContent() {
                             <path d="M8.5 19a3.5 3.5 0 0 1 7 0" />
                           </svg>
                         </button>
-
                         {/* 6. Star Icon */}
                         <button
                           type="button"
@@ -12713,7 +11974,6 @@ function KhojoAppContent() {
                         </button>
                       </div>
                     </div>
-
                     {/* Fullscreen Photo Lightbox inside View Trip */}
                     {lightboxPhoto && (
                       <div
@@ -12743,11 +12003,38 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
             {/* ============================================================
                 SCREEN 5B: CREATE POST SCREEN ("+ Icon / Add Story")
             ============================================================ */}
-            {screen === 'createPost' && (
+            {screen==='createPost'&&!storyMode&&<PostComposer draft={postDraft} setDraft={setPostDraft}
+              drafts={postDrafts} setDrafts={setPostDrafts} user={profileData} notify={showToast}
+              contacts={chatThreads.filter(c=>!c.isSquadLogo&&!blocked[c.id]&&c.handle!==profileData.handle)}
+              trips={[...myUpcomingTripsList.filter(t=>t.status!=='Draft'),...myPreviousTripsList]}
+              leave={()=>{setActiveTab('home');setScreen('home')}}
+              publish={async d=>{
+                if(!d.photos.length)return
+                const saved=await write('publish',async()=>khojoApi.createPost({
+                  title:d.title.trim(),caption:d.caption.trim(),location_name:d.place,
+                  media_urls:await postMedia(d.photos),categories:d.topics
+                }))
+                if(!saved)return
+                const id=saved.id
+                const post:FeedPost={
+                  id,author:profileData.name,handle:profileData.handle,avatar:profileData.avatarUrl,
+                  location:d.place,time:'Just now',title:d.title.trim(),caption:d.caption.trim(),
+                  image:saved.media_urls[0],photos:saved.media_urls,
+                  people:d.people,topics:d.topics,trip:d.trip,likes:0,ecoTag:''
+                }
+                setFeedPosts(items=>[post,...items])
+                setPostComments(prev=>({...prev,[id]:newPostThread()}))
+                setPostDrafts(items=>items.filter(item=>item.id!==d.id))
+                setPostDraft(emptyPost())
+                setActiveTab('home');setScreen('home');setSavedOnly(false)
+                showToast('Post shared to your feed')
+                requestAnimationFrame(()=>document.querySelector('[data-feed-post="'+id+'"]')?.scrollIntoView({block:'start'}))
+              }}
+            />}
+            {screen === 'createPost' && storyMode && (
               <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                 {/* Royal Purple Gradient Header */}
                 <div
@@ -12778,7 +12065,6 @@ function KhojoAppContent() {
                       strokeLinecap="round"
                     />
                   </svg>
-
                   <button
                     type="button"
                     onClick={() => setScreen('home')}
@@ -12787,14 +12073,11 @@ function KhojoAppContent() {
                   >
                     <ChevronLeft className="w-6 h-6 stroke-[2.4]" />
                   </button>
-
                   <h1 className="relative z-10 text-[16.5px] font-bold tracking-tight">
-                    Create Post
+                    Add story
                   </h1>
-
                   <div className="w-6" />
                 </div>
-
                 {/* Form Content */}
                 <div className="flex-1 flex flex-col justify-between px-3.5 pt-4 pb-6 overflow-y-auto scrollbar-none">
                   <div>
@@ -12814,7 +12097,6 @@ function KhojoAppContent() {
                         </p>
                       </div>
                     </div>
-
                     {/* Combined Title + Caption + Photo Strip Card */}
                     <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
                       <div className="px-3.5 py-3 border-b border-gray-200">
@@ -12826,7 +12108,6 @@ function KhojoAppContent() {
                           className="w-full bg-transparent text-[13.5px] text-[#141318] placeholder-[#8E9099] focus:outline-none"
                         />
                       </div>
-
                       <div className="p-3.5 flex flex-col justify-between min-h-[268px]">
                         <div className="flex items-start justify-between gap-2">
                           <textarea
@@ -12838,27 +12119,13 @@ function KhojoAppContent() {
                           />
                           <button
                             type="button"
-                            onClick={() => {
-                              const samplePool = [
-                                'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80',
-                                'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80',
-                                'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=400&q=80'
-                              ];
-                              const nextUrl =
-                                samplePool[createPostPhotos.length % samplePool.length];
-                              setCreatePostPhotos((prev) => [
-                                ...prev,
-                                { id: `cp-${Date.now()}`, url: nextUrl }
-                              ]);
-                              showToast('Photo attached');
-                            }}
+                            onClick={()=>pickPhoto(url=>setCreatePostPhotos(prev=>[{url,id:String(Date.now())},...prev]))}
                             aria-label="Add photo"
                             className="p-1 text-[#8E9099] hover:text-[#F58220] shrink-0"
                           >
                             <Camera className="w-5 h-5 stroke-[1.75]" />
                           </button>
                         </div>
-
                         {createPostPhotos.length > 0 && (
                           <div className="flex items-center gap-2 overflow-x-auto pt-3 scrollbar-none">
                             {createPostPhotos.map((photo) => (
@@ -12889,7 +12156,6 @@ function KhojoAppContent() {
                         )}
                       </div>
                     </div>
-
                     {/* 2-Row Category Tag Pills */}
                     <div className="flex flex-wrap gap-2 mt-4">
                       {[
@@ -12926,7 +12192,6 @@ function KhojoAppContent() {
                       })}
                     </div>
                   </div>
-
                   {/* Primary Full-Width "Post" CTA */}
                   <button
                     type="button"
@@ -12937,46 +12202,27 @@ function KhojoAppContent() {
                         'Exploring hidden trails with my Khojo squad!';
                       const chosenImg =
                         createPostPhotos[0]?.url ||
-                        'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80';
-                      const ecoLabel =
-                        selectedPostCategories.length > 0
-                          ? `${selectedPostCategories[0]} • +45 Eco Pts`
-                          : 'Verified Travel Story • +45 Eco Pts';
-
-                      setFeedPosts((prev) => [
-                        {
-                          id: `p-${Date.now()}`,
-                          author: profileData.name,
-                          handle: profileData.handle,
-                          avatar: profileData.avatarUrl,
-                          location: profileData.location || 'Jaipur, India',
-                          time: 'Just now',
-                          title: titleVal,
-                          caption: captionVal,
-                          image: chosenImg,
-                          likes: 1,
-                          ecoTag: ecoLabel
-                        },
-                        ...prev
-                      ]);
+                        'photos/photo-1506744038136-46273834b3fb.jpg';
+                      const story={id:Date.now(),name:'You',caption:newPostCaption.trim()||titleVal,photo:chosenImg,avatar:profileData.avatarUrl,location:profileData.location}
+                      setUserStories(prev=>[story,...prev]);setActiveStory(story);setStoryMode(false)
+                      setCreatePostPhotos([])
                       setNewPostTitle('');
                       setNewPostCaption('');
                       setSelectedPostCategories([]);
                       setActiveTab('home');
                       setScreen('home');
-                      showToast('Post published to your Khojo feed!');
+                      showToast('Story added');
                     }}
                     style={{
                       background: 'linear-gradient(90deg, #F58220 0%, #EA5B0C 100%)'
                     }}
                     className="w-full py-3 mt-5 rounded-xl text-white text-[14px] font-bold shadow-md active:scale-[0.99] transition-transform"
                   >
-                    Post
+                    Share story
                   </button>
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5C: LOCAL BUSINESS PROFILE PAGE ("Sky Paragliding")
             ============================================================ */}
@@ -12986,12 +12232,11 @@ function KhojoAppContent() {
                   {/* Top Paragliding Cover Photo */}
                   <div className="relative h-44 w-full">
                     <img
-                      src="https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&w=900&q=80"
+                      src="photos/photo-1503220317375-aaad61436b1b.jpg"
                       alt="Sky Paragliding Cover"
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/25" />
-
                     <button
                       onClick={() => setScreen('home')}
                       aria-label="Back to Home"
@@ -12999,12 +12244,10 @@ function KhojoAppContent() {
                     >
                       <ChevronLeft className="w-5 h-5" />
                     </button>
-
                     <span className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded bg-black/60 text-white text-[9.5px] font-semibold">
                       3/11
                     </span>
                   </div>
-
                   {/* Overlapping Brand Logo + Business Identity */}
                   <div className="px-4 -mt-10 relative z-10">
                     <div className="flex items-end gap-3">
@@ -13041,7 +12284,6 @@ function KhojoAppContent() {
                           </text>
                         </svg>
                       </div>
-
                       <div className="pb-1 min-w-0">
                         <div className="flex items-center gap-1.5">
                           <h1 className="text-[18.5px] font-extrabold text-[#141318] truncate">
@@ -13052,7 +12294,6 @@ function KhojoAppContent() {
                         <p className="text-[11.5px] text-[#6E717A]">@SkyParagliding</p>
                       </div>
                     </div>
-
                     <div className="mt-2.5 space-y-1">
                       <div className="flex items-center gap-1 text-[11.5px] font-medium text-[#555761]">
                         <MapPin className="w-3.5 h-3.5 text-[#6E717A] shrink-0" />
@@ -13063,7 +12304,6 @@ function KhojoAppContent() {
                         Ready for lift-off?
                       </p>
                     </div>
-
                     {/* 4-Column Business Stats Row */}
                     <div className="grid grid-cols-4 text-center py-4">
                       <div>
@@ -13089,20 +12329,17 @@ function KhojoAppContent() {
                         <div className="text-[11px] text-[#6E717A]">Followers</div>
                       </div>
                     </div>
-
                     {/* Action Buttons Row: Message | Following v | Share */}
                     <div className="flex items-center gap-2 mb-3">
                       <button
                         type="button"
                         onClick={() => {
-                          setActiveChatId('c1');
-                          setScreen('chatThread');
+                        startThread('Sky Paragliding','@skyparagliding','photos/photo-1464822759023-fed622ff2c3b.jpg')
                         }}
                         className="flex-1 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-[12px] font-medium text-[#7A7C85]"
                       >
                         Message
                       </button>
-
                       <button
                         type="button"
                         onClick={() => setIsFollowingBusiness(!isFollowingBusiness)}
@@ -13111,10 +12348,9 @@ function KhojoAppContent() {
                         <span>{isFollowingBusiness ? 'Following' : 'Follow'}</span>
                         <ChevronDown className="w-3.5 h-3.5" />
                       </button>
-
                       <button
                         type="button"
-                        onClick={() => showToast('Business link copied!')}
+                        onClick={() => setShare('Sky Paragliding · Khojo activities')}
                         aria-label="Share business"
                         className="p-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-[#7A7C85]"
                       >
@@ -13122,7 +12358,6 @@ function KhojoAppContent() {
                       </button>
                     </div>
                   </div>
-
                   {/* 4-Icon Business Sub-Tab Bar */}
                   <div className="grid grid-cols-4 border-t border-b border-gray-200 py-2.5">
                     {[
@@ -13154,7 +12389,6 @@ function KhojoAppContent() {
                       );
                     })}
                   </div>
-
                   {/* BUSINESS TAB 1: ACTIVITIES LIST */}
                   {businessSubTab === 'activities' && (
                     <div className="bg-[#F6F6F8] p-3.5 space-y-3.5">
@@ -13168,7 +12402,6 @@ function KhojoAppContent() {
                           className="w-full bg-transparent text-[12.5px] text-[#141318] placeholder-[#8E9099] focus:outline-none"
                         />
                       </div>
-
                       {[
                         {
                           id: 'act-adult',
@@ -13199,7 +12432,7 @@ function KhojoAppContent() {
                             >
                               <div className="relative h-40">
                                 <img
-                                  src="https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&w=900&q=80"
+                                  src="photos/photo-1503220317375-aaad61436b1b.jpg"
                                   alt={act.title}
                                   className="w-full h-full object-cover"
                                 />
@@ -13209,7 +12442,6 @@ function KhojoAppContent() {
                                   </span>
                                 )}
                               </div>
-
                               <div className="p-3.5">
                                 <div className="flex items-start justify-between gap-2">
                                   <div>
@@ -13220,7 +12452,6 @@ function KhojoAppContent() {
                                       Sky Paragliding
                                     </p>
                                   </div>
-
                                   <div className="text-right">
                                     <div className="flex items-center justify-end gap-0.5">
                                       {[1, 2, 3, 4].map((s) => (
@@ -13241,12 +12472,10 @@ function KhojoAppContent() {
                                     </div>
                                   </div>
                                 </div>
-
                                 <div className="flex items-center justify-between mt-3">
                                   <span className="text-[11.5px] font-medium text-[#2D2E33]">
                                     {act.duration}
                                   </span>
-
                                   <div className="flex items-center gap-2">
                                     <button
                                       type="button"
@@ -13284,7 +12513,6 @@ function KhojoAppContent() {
                         })}
                     </div>
                   )}
-
                   {/* BUSINESS TAB 2: REVIEWS ("Add Review" + Reviewer Cards) */}
                   {businessSubTab === 'reviews' && (
                     <div className="bg-[#F6F6F8] p-3.5 space-y-3">
@@ -13304,7 +12532,6 @@ function KhojoAppContent() {
                       >
                         Add Review
                       </button>
-
                       {businessReviews.map((rev) => (
                         <div
                           key={rev.id}
@@ -13328,7 +12555,6 @@ function KhojoAppContent() {
                             </div>
                             <MoreVertical className="w-4 h-4 text-gray-400" />
                           </div>
-
                           <div className="flex items-center justify-between">
                             <h3 className="text-[14.5px] font-bold text-[#141318]">
                               {rev.activity}
@@ -13346,15 +12572,12 @@ function KhojoAppContent() {
                               ))}
                             </div>
                           </div>
-
                           <span className="text-[10px] text-[#8E9099] block mt-0.5">
                             {rev.date}
                           </span>
-
                           <p className="text-[12px] text-[#2D2E33] leading-snug mt-1.5">
                             {rev.text}
                           </p>
-
                           {rev.photos && rev.photos.length > 0 && (
                             <div className="grid grid-cols-2 gap-1 rounded-xl overflow-hidden mt-2.5">
                               {rev.photos.slice(0, 4).map((pUrl, pIdx) => (
@@ -13383,19 +12606,18 @@ function KhojoAppContent() {
                               ))}
                             </div>
                           )}
-
                           <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-gray-100 text-[12px] font-semibold text-[#141318]">
                             <button
                               type="button"
-                              onClick={() => showToast('Helpful vote recorded!')}
+                              onClick={() => setHelpful(prev=>({...prev,[rev.id]:!prev[rev.id]}))}
                               className="flex items-center gap-1.5"
                             >
-                              <Heart className="w-4 h-4 fill-red-500 text-red-500" />
-                              <span>{rev.likes}</span>
+                              <Heart size={17} className={helpful[rev.id]?"text-red-500 fill-red-500":"text-gray-500"}/>
+                              <span>{rev.likes+(helpful[rev.id]?1:0)}</span>
                             </button>
                             <button
                               type="button"
-                              onClick={() => showToast('Review link shared!')}
+                              onClick={() => setShare(rev.author+' · '+rev.text)}
                               className="flex items-center gap-1.5 text-[#555761]"
                             >
                               <Share2 className="w-3.5 h-3.5" />
@@ -13406,27 +12628,25 @@ function KhojoAppContent() {
                       ))}
                     </div>
                   )}
-
                   {/* BUSINESS TAB 3: GALLERY MOSAIC */}
                   {businessSubTab === 'gallery' && (
                     <div className="p-3.5">
                       <h2 className="text-[15px] font-bold text-[#141318] mb-3">
                         Gallery
                       </h2>
-
                       <div className="grid grid-cols-3 gap-1.5 mb-1.5">
                         <div
                           onClick={() =>
                             setLightboxPhoto({
                               city: 'Sky Paragliding',
                               caption: 'Captured by Rajesh Kumar (@RajeshPhotography)',
-                              url: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=800&q=80'
+                              url: 'photos/photo-1524492412937-b28074a5d7da.jpg'
                             })
                           }
                           className="col-span-2 row-span-2 relative h-52 rounded-xl overflow-hidden cursor-pointer"
                         >
                           <img
-                            src="https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=700&q=80"
+                            src="photos/photo-1524492412937-b28074a5d7da.jpg"
                             alt="Featured Gallery"
                             className="w-full h-full object-cover"
                           />
@@ -13447,47 +12667,44 @@ function KhojoAppContent() {
                             </div>
                           </div>
                         </div>
-
                         <div
                           onClick={() =>
                             setLightboxPhoto({
                               city: 'Sky Paragliding',
                               caption: 'Sunset river view',
-                              url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80'
+                              url: 'photos/photo-1500382017468-9049fed747ef.jpg'
                             })
                           }
                           className="h-[101px] rounded-xl overflow-hidden cursor-pointer"
                         >
                           <img
-                            src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=400&q=80"
+                            src="photos/photo-1500382017468-9049fed747ef.jpg"
                             alt="Gallery 2"
                             className="w-full h-full object-cover"
                           />
                         </div>
-
                         <div
                           onClick={() =>
                             setLightboxPhoto({
                               city: 'Sky Paragliding',
                               caption: 'Evening lights',
-                              url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=800&q=80'
+                              url: 'photos/photo-1519501025264-65ba15a82390.jpg'
                             })
                           }
                           className="h-[101px] rounded-xl overflow-hidden cursor-pointer"
                         >
                           <img
-                            src="https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=400&q=80"
+                            src="photos/photo-1519501025264-65ba15a82390.jpg"
                             alt="Gallery 3"
                             className="w-full h-full object-cover"
                           />
                         </div>
                       </div>
-
                       <div className="grid grid-cols-3 gap-1.5 mb-1.5">
                         {[
-                          'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=400&q=80',
-                          'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=400&q=80',
-                          'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=400&q=80'
+                          'photos/photo-1519501025264-65ba15a82390.jpg',
+                          'photos/photo-1505118380757-91f5f5632de0.jpg',
+                          'photos/photo-1495616811223-4d98c6e9c869.jpg'
                         ].map((src, i) => (
                           <div
                             key={i}
@@ -13510,7 +12727,6 @@ function KhojoAppContent() {
                       </div>
                     </div>
                   )}
-
                   {/* BUSINESS TAB 4: CONTACT DETAILS & LOCATION MAP */}
                   {businessSubTab === 'contact' && (
                     <div>
@@ -13526,7 +12742,6 @@ function KhojoAppContent() {
                             Pin - 123 456
                           </p>
                         </div>
-
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <div className="text-[11px] text-[#8E9099]">📞 Phone No</div>
@@ -13541,7 +12756,6 @@ function KhojoAppContent() {
                             </div>
                           </div>
                         </div>
-
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <div className="text-[11px] text-[#8E9099]">✉️ Email</div>
@@ -13557,7 +12771,6 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       </div>
-
                       <div className="relative h-56 w-full bg-[#EAE7DF] overflow-hidden border-t border-gray-200">
                         <svg viewBox="0 0 380 220" className="w-full h-full">
                           <rect width="380" height="220" fill="#EFECE4" />
@@ -13582,11 +12795,10 @@ function KhojoAppContent() {
                             Herbal Garden
                           </text>
                         </svg>
-
                         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
                           <div className="w-16 h-16 rounded-full border-[3px] border-[#4B4D54] overflow-hidden shadow-lg bg-white">
                             <img
-                              src="https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&w=200&q=80"
+                              src="photos/photo-1477587458883-47145ed94245.jpg"
                               alt="Sky Paragliding Pin"
                               className="w-full h-full object-cover"
                             />
@@ -13601,7 +12813,6 @@ function KhojoAppContent() {
                     </div>
                   )}
                 </div>
-
                 {lightboxPhoto && (
                   <div
                     onClick={() => setLightboxPhoto(null)}
@@ -13628,7 +12839,6 @@ function KhojoAppContent() {
                 )}
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5D: CREATE REVIEW SCREEN ("Add Review")
             ============================================================ */}
@@ -13652,7 +12862,6 @@ function KhojoAppContent() {
                   </h1>
                   <div className="w-6" />
                 </div>
-
                 <div className="flex-1 flex flex-col justify-between px-3.5 pt-4 pb-6 overflow-y-auto scrollbar-none">
                   <div>
                     <div className="flex items-center gap-3 px-1 mb-4">
@@ -13668,7 +12877,6 @@ function KhojoAppContent() {
                         <p className="text-[11.5px] text-[#6E717A]">{profileData.handle}</p>
                       </div>
                     </div>
-
                     <div className="flex items-center gap-3 px-1 mb-4">
                       <span className="text-[13.5px] text-[#6E717A]">Rating:</span>
                       <div className="flex items-center gap-1.5">
@@ -13690,7 +12898,6 @@ function KhojoAppContent() {
                         ))}
                       </div>
                     </div>
-
                     <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
                       <div className="px-3.5 py-3 border-b border-gray-200">
                         <input
@@ -13701,7 +12908,6 @@ function KhojoAppContent() {
                           className="w-full bg-transparent text-[13.5px] text-[#141318] placeholder-[#8E9099] focus:outline-none"
                         />
                       </div>
-
                       <div className="px-3.5 py-3 border-b border-gray-200">
                         <select
                           value={reviewActivity}
@@ -13715,7 +12921,6 @@ function KhojoAppContent() {
                           </option>
                         </select>
                       </div>
-
                       <div className="p-3.5 flex flex-col justify-between min-h-[245px]">
                         <div className="flex items-start justify-between gap-2">
                           <textarea
@@ -13727,23 +12932,13 @@ function KhojoAppContent() {
                           />
                           <button
                             type="button"
-                            onClick={() => {
-                              setReviewPhotos((prev) => [
-                                ...prev,
-                                {
-                                  id: `rp-${Date.now()}`,
-                                  url: 'https://images.unsplash.com/photo-1503220317375-aaad61436b1b?auto=format&fit=crop&w=400&q=80'
-                                }
-                              ]);
-                              showToast('Photo added to review');
-                            }}
+                            onClick={()=>pickPhoto(url=>setReviewPhotos(prev=>[{url,id:String(Date.now())},...prev]))}
                             aria-label="Add review photo"
                             className="text-[#8E9099] hover:text-[#F58220] shrink-0"
                           >
                             <Camera className="w-5 h-5 stroke-[1.75]" />
                           </button>
                         </div>
-
                         {reviewPhotos.length > 0 && (
                           <div className="flex items-center gap-2 overflow-x-auto pt-3 scrollbar-none">
                             {reviewPhotos.map((ph) => (
@@ -13774,7 +12969,6 @@ function KhojoAppContent() {
                       </div>
                     </div>
                   </div>
-
                   <button
                     type="button"
                     onClick={() => {
@@ -13813,7 +13007,6 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5F: CREATE SQUAD FULL-SCREEN FLOW
             ============================================================ */}
@@ -13821,24 +13014,16 @@ function KhojoAppContent() {
               <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                 <div className="flex-1 overflow-y-auto pb-8 scrollbar-none">
                   <div
-                    onClick={() => {
-                      setNewSquadBannerUploaded(!newSquadBannerUploaded);
-                      showToast(
-                        newSquadBannerUploaded
-                          ? 'Banner reset'
-                          : 'Squad cover banner selected!'
-                      );
-                    }}
+                    onClick={()=>pickPhoto(setNewSquadBannerUploaded)}
                     className="relative h-52 w-full bg-gradient-to-b from-[#55565B] via-[#34353A] to-[#0D0D0F] flex flex-col items-center justify-center text-white cursor-pointer overflow-hidden"
                   >
                     {newSquadBannerUploaded && (
                       <img
-                        src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80"
+                        src={newSquadBannerUploaded}
                         alt="Uploaded Squad Banner"
                         className="absolute inset-0 w-full h-full object-cover opacity-55"
                       />
                     )}
-
                     <button
                       type="button"
                       onClick={(e) => {
@@ -13851,7 +13036,6 @@ function KhojoAppContent() {
                     >
                       <ChevronLeft className="w-5 h-5 stroke-[2.4]" />
                     </button>
-
                     <div className="relative z-10 flex items-center gap-3 -mt-4">
                       <div className="w-11 h-12 rounded-lg bg-white text-[#232428] flex items-center justify-center shadow-md">
                         <ImageIcon className="w-7 h-7 stroke-[2]" />
@@ -13863,23 +13047,15 @@ function KhojoAppContent() {
                       </div>
                     </div>
                   </div>
-
                   <div className="relative z-10 flex justify-center -mt-16 mb-5">
                     <button
                       type="button"
-                      onClick={() => {
-                        setNewSquadAvatarUploaded(!newSquadAvatarUploaded);
-                        showToast(
-                          newSquadAvatarUploaded
-                            ? 'Emblem reset'
-                            : 'Squad profile emblem uploaded!'
-                        );
-                      }}
+                      onClick={()=>pickPhoto(setNewSquadAvatarUploaded)}
                       className="relative w-32 h-32 rounded-full bg-gradient-to-b from-[#66676D] via-[#38393E] to-[#111215] shadow-xl flex flex-col items-center justify-center text-white p-3 overflow-hidden"
                     >
                       {newSquadAvatarUploaded && (
                         <img
-                          src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=300&q=80"
+                          src={newSquadAvatarUploaded}
                           alt="Squad Emblem"
                           className="absolute inset-0 w-full h-full object-cover opacity-45"
                         />
@@ -13892,7 +13068,6 @@ function KhojoAppContent() {
                       </span>
                     </button>
                   </div>
-
                   <div className="px-4 space-y-5">
                     <div>
                       <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
@@ -13915,7 +13090,6 @@ function KhojoAppContent() {
                         />
                       </div>
                     </div>
-
                     <div>
                       <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                         Tags
@@ -13955,12 +13129,10 @@ function KhojoAppContent() {
                         })}
                       </div>
                     </div>
-
                     <div>
                       <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                         Members
                       </h2>
-
                       <div className="flex items-center justify-between gap-2 mb-3.5">
                         <div className="grid grid-cols-2 bg-[#F4F4F6] p-1 rounded-full flex-1">
                           {['Invite Only', 'Open To All'].map((opt) => {
@@ -13981,17 +13153,15 @@ function KhojoAppContent() {
                             );
                           })}
                         </div>
-
                         <button
                           type="button"
-                          onClick={() => showToast('Squad invite link copied!')}
+                          onClick={() => setShare('Join '+(newSquadName||'my squad')+' on Khojo')}
                           className="px-3.5 py-2.5 rounded-full border border-gray-200 bg-white hover:bg-gray-50 flex items-center gap-1.5 text-[11.5px] font-medium text-[#141318] shrink-0"
                         >
                           <Share2 className="w-3.5 h-3.5 text-[#141318]" />
                           <span>Copy Invite</span>
                         </button>
                       </div>
-
                       <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
                         {createSquadMembers.map((member) => {
                           const isConnected = !!squadMemberConnected[member.id];
@@ -14006,7 +13176,6 @@ function KhojoAppContent() {
                                 className="w-full h-full object-cover"
                               />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-
                               <button
                                 type="button"
                                 onClick={() =>
@@ -14019,7 +13188,6 @@ function KhojoAppContent() {
                               >
                                 <X className="w-3.5 h-3.5 stroke-[2.4]" />
                               </button>
-
                               <div className="absolute inset-x-2 bottom-2 text-white">
                                 <div className="flex items-end justify-between gap-1 mb-1.5">
                                   <div className="min-w-0">
@@ -14030,7 +13198,6 @@ function KhojoAppContent() {
                                       {member.handle}
                                     </div>
                                   </div>
-
                                   {member.isLeader && (
                                     <svg
                                       width="18"
@@ -14046,7 +13213,6 @@ function KhojoAppContent() {
                                     </svg>
                                   )}
                                 </div>
-
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -14074,16 +13240,23 @@ function KhojoAppContent() {
                         })}
                       </div>
                     </div>
-
                     <div className="pt-2 flex justify-center">
                       <button
                         type="button"
                         onClick={() => {
                           const titleVal = newSquadName.trim() || 'Himalayan Nomads';
+                          const squadId='squad-'+Date.now()
+                          const template=squadProfilesData['himalayan-nomads']
+                          setSquadProfilesData(prev=>({...prev,[squadId]:{
+                            ...template,id:squadId,name:titleVal,tagline:newSquadDescription.trim()||[newSquadPrivacy,...newSquadTags].join(' · '),membersCount:createSquadMembers.length,rating:'New',topMembers:[{name:profileData.name,handle:profileData.handle,avatar:profileData.avatarUrl},...createSquadMembers].map((m,i)=>({...m,rank:i+1,points:0,ribbonColor:'#954dc0'})),
+                            coverUrl:newSquadBannerUploaded||template.coverUrl,emblem:newSquadAvatarUploaded,coverPhotoCount:'1/1',previousTrips:[],totalTripsLabel:'(0 Trips)'
+                          }}))
+                          setJoinedSquadMembership(prev=>({...prev,[squadId]:true}))
+                          setActiveSquadProfileId(squadId);setSquadDetailTab('overview')
                           setSquadTripPosts((prev) => [
                             {
                               id: `sqtrip-${Date.now()}`,
-                              squadId: 'himalayan-nomads',
+                              squadId,
                               squadName: titleVal,
                               handle: profileData.handle,
                               subtitle:
@@ -14092,12 +13265,12 @@ function KhojoAppContent() {
                               destination: 'Spiti Valley',
                               duration: '5D/4N',
                               image:
-                                'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80'
+                                'photos/photo-1464822759023-fed622ff2c3b.jpg'
                             },
                             ...prev
                           ]);
                           setActiveTab('match');
-                          setScreen('home');
+                          setScreen('squadProfile');
                           showToast(`"${titleVal}" squad created!`);
                         }}
                         style={{
@@ -14113,7 +13286,6 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5H: CREATE POLL FULL-SCREEN FLOW
             ============================================================ */}
@@ -14136,14 +13308,11 @@ function KhojoAppContent() {
                   >
                     <ChevronLeft className="w-6 h-6 stroke-[2.4]" />
                   </button>
-
                   <h1 className="relative z-10 text-[16.5px] font-bold tracking-tight">
                     Create Poll
                   </h1>
-
                   <div className="w-6" />
                 </div>
-
                 <div className="flex-1 overflow-y-auto px-4 pt-5 pb-8 flex flex-col justify-between scrollbar-none">
                   <div className="space-y-5">
                     <div>
@@ -14158,12 +13327,10 @@ function KhojoAppContent() {
                         className="w-full px-3.5 py-3 rounded-xl border border-gray-200 bg-white text-[13px] text-[#141318] placeholder-[#8E9099] resize-none focus:outline-none focus:border-[#F58220]"
                       />
                     </div>
-
                     <div>
                       <label className="block text-[15px] font-extrabold text-[#141318] mb-2.5">
                         Options
                       </label>
-
                       <div className="space-y-2.5">
                         {pollOptionsInput.map((optVal, idx) => (
                           <div
@@ -14203,7 +13370,6 @@ function KhojoAppContent() {
                             )}
                           </div>
                         ))}
-
                         <div className="flex items-center px-3.5 py-3 rounded-xl border border-gray-200 bg-white focus-within:border-[#F58220]">
                           <input
                             type="text"
@@ -14234,7 +13400,6 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     </div>
-
                     <div className="space-y-3 pt-1">
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-[13px] font-medium text-[#141318]">
@@ -14260,7 +13425,6 @@ function KhojoAppContent() {
                           })}
                         </div>
                       </div>
-
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-[13px] font-medium text-[#141318]">
                           Anonymous Voting?
@@ -14287,7 +13451,6 @@ function KhojoAppContent() {
                       </div>
                     </div>
                   </div>
-
                   <div className="pt-8 pb-1 flex justify-center">
                     <button
                       type="button"
@@ -14298,6 +13461,7 @@ function KhojoAppContent() {
                             ? [newPollOptionDraft.trim()]
                             : [])
                         ];
+                        if(collectedOptions.length<2 || new Set(collectedOptions).size!==collectedOptions.length){showToast('Enter at least two different options');return}
                         const finalOptions =
                           collectedOptions.length >= 2
                             ? collectedOptions
@@ -14305,6 +13469,7 @@ function KhojoAppContent() {
                         setCustomSquadPolls((prev) => [
                           {
                             id: `cp-${Date.now()}`,
+                            squadId:activeSquadProfileId,
                             question:
                               pollQuestionInput.trim() ||
                               'What should we order for dinner tonight?',
@@ -14314,6 +13479,7 @@ function KhojoAppContent() {
                           },
                           ...prev
                         ]);
+                        setPollQuestionInput('');setPollOptionsInput(['','']);setNewPollOptionDraft('')
                         setSquadDetailTab('analytics');
                         setScreen('squadProfile');
                         showToast('Poll created and shared with squad!');
@@ -14329,7 +13495,6 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5J: CREATE CHALLENGE FULL-SCREEN FLOW
             ============================================================ */}
@@ -14352,21 +13517,17 @@ function KhojoAppContent() {
                   >
                     <ChevronLeft className="w-6 h-6 stroke-[2.4]" />
                   </button>
-
                   <h1 className="relative z-10 text-[16.5px] font-bold tracking-tight">
                     Create Challenge
                   </h1>
-
                   <div className="w-6" />
                 </div>
-
                 <div className="flex-1 overflow-y-auto px-4 pt-5 pb-8 space-y-5 scrollbar-none">
                   <div className="flex flex-col items-center text-center">
                     <ChallengeSingleShield variant={newChallengeShield} size="xl" />
                     <h2 className="text-[19px] font-semibold text-[#141318] mt-3">
                       {newChallengeName.trim() || 'Challenge Name'}
                     </h2>
-
                     <div className="flex items-center justify-center gap-2 mt-4">
                       {[
                         { id: 'red', ring: '#EF4444', fill: '#FEE2E2' },
@@ -14393,7 +13554,6 @@ function KhojoAppContent() {
                       })}
                     </div>
                   </div>
-
                   <div>
                     <h3 className="text-[15px] font-bold text-[#141318] mb-2.5">
                       Details
@@ -14429,7 +13589,6 @@ function KhojoAppContent() {
                       />
                     </div>
                   </div>
-
                   <div>
                     <h3 className="text-[15px] font-bold text-[#141318] mb-2.5">
                       Time Frame
@@ -14445,7 +13604,6 @@ function KhojoAppContent() {
                         />
                         <Calendar className="w-4 h-4 text-[#6E717A] shrink-0" />
                       </div>
-
                       <div className="flex items-center justify-between px-3.5 py-3 rounded-xl border border-gray-200 bg-white focus-within:border-[#F58220]">
                         <input
                           type="text"
@@ -14458,7 +13616,6 @@ function KhojoAppContent() {
                       </div>
                     </div>
                   </div>
-
                   <div>
                     <h3 className="text-[15px] font-bold text-[#141318] mb-2.5">
                       Tags
@@ -14498,7 +13655,6 @@ function KhojoAppContent() {
                       })}
                     </div>
                   </div>
-
                   <div className="pt-3 flex justify-center">
                     <button
                       type="button"
@@ -14531,7 +13687,7 @@ function KhojoAppContent() {
                             progressPct: 25,
                             progressText: '3/12 People Completed',
                             image:
-                              'https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=800&q=80'
+                              'photos/photo-1510798831971-661eb04b3739.jpg'
                           },
                           ...prev
                         ]);
@@ -14551,7 +13707,6 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 5K: LOCAL LOVE EXPLORER CHALLENGE DETAIL PAGE
             ============================================================ */}
@@ -14565,7 +13720,6 @@ function KhojoAppContent() {
                 const pctDisplay = isJoined
                   ? Math.min(100, Math.round((visitedCount / ch.placesTotal) * 100))
                   : ch.completionPct;
-
                 return (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                     <div className="flex-1 overflow-y-auto pb-8 scrollbar-none">
@@ -14576,7 +13730,6 @@ function KhojoAppContent() {
                           className="w-full h-full object-cover"
                         />
                         <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/30" />
-
                         <button
                           type="button"
                           onClick={() => {
@@ -14589,10 +13742,8 @@ function KhojoAppContent() {
                           <ChevronLeft className="w-5 h-5" />
                         </button>
                       </div>
-
                       <div className="relative z-10 px-4 -mt-12 flex items-end justify-between gap-2">
                         <ChallengeSingleShield variant={ch.shield} size="lg" />
-
                         <div className="flex items-center gap-1.5 pb-1">
                           {ch.trending && (
                             <span className="px-3 py-1 rounded-full bg-[#F27D24] text-white text-[10.5px] font-semibold flex items-center gap-1 shadow-xs">
@@ -14608,7 +13759,6 @@ function KhojoAppContent() {
                           )}
                         </div>
                       </div>
-
                       <div className="px-4 pt-3 pb-4 border-b border-gray-200 flex items-start justify-between gap-2">
                         <div>
                           <h1 className="text-[22px] font-extrabold text-[#141318] leading-[1.15]">
@@ -14618,7 +13768,6 @@ function KhojoAppContent() {
                               </span>
                             ))}
                           </h1>
-
                           <div className="flex items-center gap-1.5 mt-2">
                             <div className="w-6 h-6 rounded-md border border-gray-200 bg-white flex items-center justify-center shrink-0">
                               <svg width="14" height="14" viewBox="0 0 32 32" fill="none">
@@ -14633,7 +13782,6 @@ function KhojoAppContent() {
                             </span>
                           </div>
                         </div>
-
                         <div className="flex flex-col items-end shrink-0">
                           <div className="flex items-baseline gap-1 mb-2">
                             <span className="text-[15.5px] font-extrabold text-[#4B1D8C]">
@@ -14643,7 +13791,6 @@ function KhojoAppContent() {
                               Points
                             </span>
                           </div>
-
                           <button
                             type="button"
                             onClick={() => {
@@ -14675,19 +13822,16 @@ function KhojoAppContent() {
                           </button>
                         </div>
                       </div>
-
                       <div className="px-4 py-3.5 border-b border-gray-200">
                         <p className="text-[12.5px] font-medium text-[#3B3C42] mb-2.5">
                           {ch.goalText}
                         </p>
-
                         <div className="w-full h-2 rounded-full bg-gray-200 overflow-hidden">
                           <div
                             style={{ width: `${pctDisplay}%` }}
                             className="h-full rounded-full bg-[#EF5350] transition-all duration-300"
                           />
                         </div>
-
                         <div className="flex items-center justify-between text-[10px] text-[#6E717A] mt-1.5">
                           <span>
                             {visitedCount}/{ch.placesTotal} Places visited
@@ -14695,7 +13839,6 @@ function KhojoAppContent() {
                           <span>{pctDisplay}% Completion</span>
                         </div>
                       </div>
-
                       <div className="px-4 py-3 border-b border-gray-200">
                         <button
                           type="button"
@@ -14708,7 +13851,6 @@ function KhojoAppContent() {
                             <Calendar className="w-4 h-4 text-[#555761]" />
                             <span>{ch.dateRange}</span>
                           </div>
-
                           <div className="flex items-center gap-1 text-[11px] text-[#6E717A]">
                             <span>More Details</span>
                             <ChevronDown
@@ -14718,7 +13860,6 @@ function KhojoAppContent() {
                             />
                           </div>
                         </button>
-
                         {showChallengeMoreDetails && (
                           <div className="mt-2.5 pt-2.5 border-t border-gray-100 text-[11px] text-[#555761] space-y-1">
                             <div>
@@ -14732,7 +13873,6 @@ function KhojoAppContent() {
                           </div>
                         )}
                       </div>
-
                       <div className="pt-4">
                         <div className="px-4 flex items-center justify-between mb-2.5">
                           <div className="flex items-baseline gap-1.5">
@@ -14743,7 +13883,6 @@ function KhojoAppContent() {
                               ({ch.participantsCount} total)
                             </span>
                           </div>
-
                           <button
                             type="button"
                             onClick={() => {
@@ -14756,7 +13895,6 @@ function KhojoAppContent() {
                             View All
                           </button>
                         </div>
-
                         <div className="flex items-center gap-3 overflow-x-auto px-4 pb-1 scrollbar-none">
                           {squadAiBuddies.map((buddy) => (
                             <div
@@ -14786,9 +13924,7 @@ function KhojoAppContent() {
                                   </svg>
                                 </div>
                               )}
-
                               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-
                               <span
                                 style={{
                                   backgroundColor: buddy.statusBg,
@@ -14798,7 +13934,6 @@ function KhojoAppContent() {
                               >
                                 {buddy.statusLabel}
                               </span>
-
                               <div className="absolute inset-x-2.5 bottom-2.5 text-white">
                                 <h3 className="text-[13.5px] font-bold leading-tight truncate">
                                   {buddy.name}
@@ -14806,7 +13941,6 @@ function KhojoAppContent() {
                                 <p className="text-[9.5px] text-white/80 truncate">
                                   {buddy.handle}
                                 </p>
-
                                 {buddy.mutualText && (
                                   <div className="flex items-center gap-1.5 mt-1.5">
                                     <img
@@ -14824,12 +13958,10 @@ function KhojoAppContent() {
                           ))}
                         </div>
                       </div>
-
                       <div className="px-4 pt-4">
                         <h2 className="text-[14.5px] font-bold text-[#141318] mb-2.5">
                           Gallery
                         </h2>
-
                         <div className="grid grid-cols-3 gap-0.5 rounded-xl overflow-hidden">
                           {profileGridPhotos.map((photo) => (
                             <div
@@ -14847,7 +13979,6 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     </div>
-
                     {lightboxPhoto && (
                       <div
                         onClick={() => setLightboxPhoto(null)}
@@ -14876,7 +14007,6 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
             {/* ============================================================
                 SCREEN 5G & 5H: DEDICATED SQUAD PAGES ("Weekend Warriors" & "Himalayan Nomads")
             ============================================================ */}
@@ -14887,7 +14017,6 @@ function KhojoAppContent() {
                   squadProfilesData['weekend-warriors'];
                 const isMember = !!joinedSquadMembership[sq.id];
                 const isPlannedTripJoined = !!joinedSquadTrips[sq.plannedTrip.id];
-
                 return (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                     <div className="flex-1 overflow-y-auto pb-24 scrollbar-none">
@@ -14900,7 +14029,6 @@ function KhojoAppContent() {
                               className="w-full h-full object-cover"
                             />
                             <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/25" />
-
                             <div className="absolute top-11 inset-x-3.5 flex items-center justify-between">
                               <button
                                 type="button"
@@ -14913,7 +14041,6 @@ function KhojoAppContent() {
                               >
                                 <ChevronLeft className="w-5 h-5" />
                               </button>
-
                               <div className="flex items-center gap-1 bg-black/50 backdrop-blur-md p-1 rounded-full border border-white/20">
                                 {[
                                   { id: 'weekend-warriors', label: 'Weekend Warriors' },
@@ -14937,15 +14064,13 @@ function KhojoAppContent() {
                                 ))}
                               </div>
                             </div>
-
                             <span className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded bg-black/60 text-white text-[9.5px] font-semibold">
                               {sq.coverPhotoCount}
                             </span>
                           </div>
-
                           <div className="relative z-10 flex flex-col items-center px-4 -mt-14">
-                            <div className="w-[108px] h-[108px] rounded-none bg-white shadow-[0_8px_24px_rgba(0,0,0,0.12)] border border-gray-100 flex items-center justify-center p-4">
-                              {sq.emblemType === 'warriors' ? (
+                            <div className="w-[108px] h-[108px] rounded-[26px] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.12)] border border-gray-100 flex items-center justify-center p-4">
+                              {sq.emblem?<img src={sq.emblem} alt={sq.name} className='w-full h-full rounded-xl object-cover'/>:sq.emblemType === 'warriors' ? (
                                 <svg viewBox="0 0 64 64" className="w-full h-full" fill="none">
                                   <path
                                     d="M6 16L18 50L32 28L46 50L58 16L43 24L32 12L21 24L6 16Z"
@@ -14971,14 +14096,12 @@ function KhojoAppContent() {
                                 </svg>
                               )}
                             </div>
-
                             <h1 className="text-[22px] font-extrabold text-[#141318] text-center tracking-tight mt-3">
                               {sq.name}
                             </h1>
                             <p className="text-[11.5px] text-[#6E717A] text-center mt-1 max-w-[290px]">
                               {sq.tagline}
                             </p>
-
                             <div className="w-full flex items-center justify-between gap-2.5 mt-4 pb-4 border-b border-gray-200">
                               <div className="flex items-center gap-4 shrink-0">
                                 <div className="text-center">
@@ -14987,7 +14110,6 @@ function KhojoAppContent() {
                                   </div>
                                   <div className="text-[10.5px] text-[#6E717A]">Members</div>
                                 </div>
-
                                 <div className="text-center">
                                   <div className="text-[16px] font-extrabold text-[#141318] leading-tight">
                                     {sq.rating}
@@ -14997,7 +14119,6 @@ function KhojoAppContent() {
                                   </div>
                                 </div>
                               </div>
-
                               <div className="flex items-center gap-2 flex-1 justify-end">
                                 <button
                                   type="button"
@@ -15028,10 +14149,9 @@ function KhojoAppContent() {
                                 >
                                   {isMember ? 'Joined Squad ✓' : 'Join Squad'}
                                 </button>
-
                                 <button
                                   type="button"
-                                  onClick={() => showToast(`${sq.name} invite link copied!`)}
+                                  onClick={() => setShare('Join '+sq.name+' on Khojo')}
                                   aria-label="Share squad"
                                   className="w-10 h-10 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 flex items-center justify-center text-[#7A7C85] shrink-0"
                                 >
@@ -15040,7 +14160,6 @@ function KhojoAppContent() {
                               </div>
                             </div>
                           </div>
-
                           <div className="pt-4 space-y-5">
                             {/* Challenges Card */}
                             <section className="px-4">
@@ -15061,7 +14180,6 @@ function KhojoAppContent() {
                                     View All
                                   </button>
                                 </div>
-
                                 <div className="grid grid-cols-4 gap-1.5 px-2.5 py-3.5 text-center">
                                   {sq.challenges.map((ch) => (
                                     <div
@@ -15078,7 +14196,6 @@ function KhojoAppContent() {
                                 </div>
                               </div>
                             </section>
-
                             {/* Top Members Leaderboard */}
                             <section className="px-4">
                               <div className="flex items-center justify-between mb-2.5">
@@ -15093,7 +14210,6 @@ function KhojoAppContent() {
                                   View All
                                 </button>
                               </div>
-
                               <div className="space-y-2.5">
                                 {sq.topMembers.map((member) => (
                                   <div
@@ -15113,7 +14229,6 @@ function KhojoAppContent() {
                                             fill="#7F1D1D"
                                           />
                                         </svg>
-
                                         <div
                                           style={{
                                             clipPath:
@@ -15132,7 +14247,6 @@ function KhojoAppContent() {
                                             className="w-full h-full object-cover"
                                           />
                                         </div>
-
                                         <span
                                           style={{ backgroundColor: member.ribbonColor }}
                                           className="absolute bottom-1 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full text-white text-[9px] font-black flex items-center justify-center shadow"
@@ -15140,7 +14254,6 @@ function KhojoAppContent() {
                                           {member.rank}
                                         </span>
                                       </div>
-
                                       <div className="min-w-0">
                                         <h3 className="text-[13.5px] font-bold text-[#141318] truncate">
                                           {member.name}
@@ -15150,7 +14263,6 @@ function KhojoAppContent() {
                                         </p>
                                       </div>
                                     </div>
-
                                     <div className="relative z-10 text-right shrink-0">
                                       <div className="text-[15px] font-extrabold text-[#4B1D8C] leading-none">
                                         {member.points}
@@ -15163,7 +14275,6 @@ function KhojoAppContent() {
                                 ))}
                               </div>
                             </section>
-
                             {/* Previous Trips Timeline */}
                             <section>
                               <div className="px-4 flex items-baseline gap-1.5 mb-2.5">
@@ -15174,7 +14285,6 @@ function KhojoAppContent() {
                                   {sq.totalTripsLabel}
                                 </span>
                               </div>
-
                               <div className="flex items-start gap-3 overflow-x-auto px-4 pb-1 scrollbar-none">
                                 {sq.previousTrips.map((pt) => (
                                   <div key={pt.id} className="w-[218px] shrink-0">
@@ -15188,7 +14298,6 @@ function KhojoAppContent() {
                                       </span>
                                       <div className="flex-1 border-t border-dashed border-gray-300 ml-1" />
                                     </div>
-
                                     <div className="bg-white rounded-2xl border border-gray-200/80 p-2 flex items-center gap-2.5 shadow-2xs">
                                       <img
                                         src={pt.image}
@@ -15214,7 +14323,6 @@ function KhojoAppContent() {
                                 ))}
                               </div>
                             </section>
-
                             {/* Squad Gallery Strip */}
                             <section className="px-4">
                               <div className="flex items-center justify-between mb-2">
@@ -15235,7 +14343,6 @@ function KhojoAppContent() {
                                   View All
                                 </button>
                               </div>
-
                               <div className="grid grid-cols-3 gap-1">
                                 {sq.gallery.map((gUrl, i) => (
                                   <div
@@ -15258,13 +14365,11 @@ function KhojoAppContent() {
                                 ))}
                               </div>
                             </section>
-
                             {/* Squad Posts Section */}
                             <section className="space-y-3">
                               <h2 className="px-4 text-[15px] font-bold text-[#141318]">
                                 Posts
                               </h2>
-
                               <div className="relative h-[205px] w-full overflow-hidden">
                                 <img
                                   src={sq.plannedTrip.image}
@@ -15272,7 +14377,6 @@ function KhojoAppContent() {
                                   className="w-full h-full object-cover"
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-[#0B1736]/35 to-[#0B1736]/55" />
-
                                 <div className="absolute top-3 inset-x-4 flex items-center justify-between text-white">
                                   <div className="flex items-center gap-2.5">
                                     <div className="relative w-8 h-8 rounded-md bg-white flex items-center justify-center shrink-0">
@@ -15291,7 +14395,6 @@ function KhojoAppContent() {
                                   </div>
                                   <MoreVertical className="w-4 h-4 text-white/85" />
                                 </div>
-
                                 <div className="absolute bottom-3.5 inset-x-4 flex items-end justify-between gap-2 text-white">
                                   <div>
                                     <div className="text-[10.5px] text-white/85">
@@ -15304,7 +14407,6 @@ function KhojoAppContent() {
                                       {sq.plannedTrip.duration}
                                     </div>
                                   </div>
-
                                   <div className="flex items-center gap-2.5 shrink-0">
                                     <button
                                       type="button"
@@ -15335,7 +14437,6 @@ function KhojoAppContent() {
                           </div>
                         </>
                       )}
-
                       {squadDetailTab === 'leaderboard' && (
                         <div className="bg-[#F6F6F8] min-h-full">
                           <div
@@ -15357,7 +14458,7 @@ function KhojoAppContent() {
                                   borderCol: '#9CA3AF',
                                   cardHeight: 'h-[132px]',
                                   avatar:
-                                    'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
+                                    'photos/photo-1500648767791-00dcc994a43e.jpg'
                                 },
                                 {
                                   rank: 1,
@@ -15366,7 +14467,7 @@ function KhojoAppContent() {
                                   borderCol: '#D99B26',
                                   cardHeight: 'h-[148px]',
                                   avatar:
-                                    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
+                                    'photos/photo-1507003211169-0a1dd7228f2d.jpg'
                                 },
                                 {
                                   rank: 3,
@@ -15375,7 +14476,7 @@ function KhojoAppContent() {
                                   borderCol: '#B45309',
                                   cardHeight: 'h-[132px]',
                                   avatar:
-                                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+                                    'photos/photo-1534528741775-53994a69daeb.jpg'
                                 }
                               ].map((pod) => (
                                 <div
@@ -15403,7 +14504,6 @@ function KhojoAppContent() {
                               ))}
                             </div>
                           </div>
-
                           <div className="px-3.5 pt-3.5 pb-6 space-y-2.5">
                             {sq.topMembers.map((row, idx) => (
                               <div
@@ -15441,7 +14541,6 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       )}
-
                       {squadDetailTab === 'challenges' && (
                         <div className="bg-white min-h-full">
                           <div
@@ -15497,7 +14596,6 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       )}
-
                       {squadDetailTab === 'trips' && (
                         <div className="bg-white min-h-full">
                           <div
@@ -15537,7 +14635,7 @@ function KhojoAppContent() {
                           <div className="px-4 pt-3.5 pb-6 space-y-3">
                             <button
                               type="button"
-                              onClick={() => setShowCreateTripModal(true)}
+                              onClick={() => {setActiveTab('trips');setScreen('home');setShowCreateTripModal(true)}}
                               style={{
                                 background:
                                   'linear-gradient(90deg, #F58220 0%, #EA5B0C 100%)'
@@ -15591,7 +14689,6 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       )}
-
                       {squadDetailTab === 'analytics' && (
                         <div className="bg-[#F6F6F8] min-h-full">
                           <div
@@ -15615,7 +14712,16 @@ function KhojoAppContent() {
                             >
                               Create Poll
                             </button>
-
+                            {customSquadPolls.filter(p=>p.squadId===sq.id).map(p=>{
+                              const chosen=customPollVotes[p.id]||[]
+                              const multi=p.allowMultipleVotes==='Yes'
+                              return <article key={p.id} className="rounded-2xl bg-white p-4 border space-y-2">
+                                <h3 className="font-bold text-base">{p.question}</h3>
+                                <p className="text-xs text-gray-500">{multi?'Select all that apply':'Choose one'}{p.anonymousVoting==='Yes'?' · Anonymous':''}</p>
+                                {p.options.map(option=><button key={option} aria-pressed={chosen.includes(option)} className={'flex justify-between w-full text-left text-sm px-3 py-2.5 rounded-lg '+(chosen.includes(option)?'bg-orange-100 text-orange-900':'bg-gray-100')} onClick={()=>setCustomPollVotes(prev=>({...prev,[p.id]:chosen.includes(option)?chosen.filter(x=>x!==option):multi?[...chosen,option]:[option]}))}><span>{option}</span>{chosen.includes(option)?'✓ 1':'0'}</button>)}
+                                <p className="text-xs text-gray-500">{chosen.length} {chosen.length===1?'vote':'votes'}</p>
+                              </article>
+                            })}
                             <article className="bg-white rounded-2xl p-3.5 shadow-2xs border border-gray-100">
                               <h3 className="text-[15px] font-semibold text-[#141318] mb-3">
                                 Where should we have breakfast tomorrow?
@@ -15666,9 +14772,8 @@ function KhojoAppContent() {
                         </div>
                       )}
                     </div>
-
                     {/* Floating 6-Icon Pill Bottom Bar */}
-                    <div className="absolute bottom-3 inset-x-3 z-30">
+                    <div className="k-nav absolute bottom-4 inset-x-3 z-30">
                       <div className="bg-white rounded-full px-4 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.14)] border border-gray-100 flex items-center justify-between">
                         <button
                           type="button"
@@ -15685,7 +14790,6 @@ function KhojoAppContent() {
                         >
                           <ArrowLeft className="w-5 h-5 stroke-[2]" />
                         </button>
-
                         {[
                           { id: 'overview', icon: Users, label: 'Squad Overview' },
                           { id: 'leaderboard', icon: Trophy, label: 'Leaderboard' },
@@ -15716,7 +14820,6 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
             {/* ============================================================
                 SCREEN 6: USER PROFILE SCREEN ("Rajesh Kumar")
             ============================================================ */}
@@ -15732,12 +14835,10 @@ function KhojoAppContent() {
                       avatarUrl: selectedBuddyProfile.avatar
                     }
                   : profileData;
-
                 const filteredGrid =
                   selectedCityFilter === 'All'
                     ? profileGridPhotos
                     : profileGridPhotos.filter((p) => p.city === selectedCityFilter);
-
                 return (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                     <div className="flex-1 overflow-y-auto pb-8 scrollbar-none">
@@ -15749,7 +14850,6 @@ function KhojoAppContent() {
                           className="w-full h-full object-cover"
                         />
                         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/30" />
-
                         <button
                           onClick={() => {
                             setSelectedBuddyProfile(null);
@@ -15760,7 +14860,6 @@ function KhojoAppContent() {
                         >
                           <ChevronLeft className="w-5 h-5" />
                         </button>
-
                         <button
                           onClick={() =>
                             setProfileViewMode(
@@ -15772,7 +14871,6 @@ function KhojoAppContent() {
                           {profileViewMode === 'own' ? 'Own View' : 'Traveler View'}
                         </button>
                       </div>
-
                       {/* Overlapping Avatar + Identity */}
                       <div className="px-4 -mt-10 relative z-10">
                         <div className="flex items-end gap-3.5">
@@ -15793,7 +14891,6 @@ function KhojoAppContent() {
                             </p>
                           </div>
                         </div>
-
                         <div className="mt-2.5 text-[11.5px] text-[#3B3C42] space-y-0.5">
                           <p className="font-semibold text-[#555761]">
                             {activeProfile.ageGender}
@@ -15802,7 +14899,6 @@ function KhojoAppContent() {
                             {activeProfile.bio}
                           </p>
                         </div>
-
                         {/* 4-Column Stats Row */}
                         <div className="grid grid-cols-4 text-center py-4">
                           <div>
@@ -15830,12 +14926,11 @@ function KhojoAppContent() {
                             <div className="text-[11px] text-[#6E717A]">Followers</div>
                           </div>
                         </div>
-
                         {/* Action Buttons Row */}
                         {profileViewMode === 'own' ? (
                           <div className="grid grid-cols-2 gap-2.5 mb-3">
                             <button
-                              onClick={() => showToast('Profile link copied!')}
+                              onClick={() => setShare(activeProfile.name+" "+activeProfile.handle)}
                               className="py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-[12px] font-medium text-[#7A7C85]"
                             >
                               Share Profile
@@ -15853,7 +14948,7 @@ function KhojoAppContent() {
                         ) : (
                           <div className="flex items-center gap-2 mb-3">
                             <button
-                              onClick={() => setScreen('chatThread')}
+                              onClick={() => startThread(activeProfile.name,activeProfile.handle,activeProfile.avatarUrl)}
                               className="flex-1 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-[12px] font-medium text-[#7A7C85]"
                             >
                               Message
@@ -15866,7 +14961,7 @@ function KhojoAppContent() {
                               <ChevronDown className="w-3.5 h-3.5" />
                             </button>
                             <button
-                              onClick={() => showToast('Profile link copied!')}
+                              onClick={() => setShare(activeProfile.name+" "+activeProfile.handle)}
                               aria-label="Share profile"
                               className="p-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-[#7A7C85]"
                             >
@@ -15875,7 +14970,6 @@ function KhojoAppContent() {
                           </div>
                         )}
                       </div>
-
                       {/* 4-Icon Sub-Tab Bar */}
                       <div className="grid grid-cols-4 border-t border-b border-gray-200 py-2.5">
                         {[
@@ -15906,7 +15000,6 @@ function KhojoAppContent() {
                           );
                         })}
                       </div>
-
                       {/* SUB-TAB 1: OVERVIEW (Badges + Discover Trips + Squads) */}
                       {profileSubTab === 'overview' && (
                         <div className="p-4 space-y-5">
@@ -15929,7 +15022,6 @@ function KhojoAppContent() {
                               </div>
                             </div>
                           </section>
-
                           <section>
                             <div className="flex items-center justify-between mb-2.5">
                               <h2 className="text-[15px] font-bold text-[#141318]">
@@ -15943,18 +15035,17 @@ function KhojoAppContent() {
                                 <span>Edit Trips</span>
                               </button>
                             </div>
-
                             <div className="grid grid-cols-2 gap-3">
                               {[
                                 {
                                   title: 'The Doon\nDiaries',
                                   meta: '2 Travelers - 3D/2N\n2015',
-                                  img: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=500&q=80'
+                                  img: 'photos/photo-1464822759023-fed622ff2c3b.jpg'
                                 },
                                 {
                                   title: 'Go\nGoa!',
                                   meta: '2 Travelers - 3D/2N\n2015',
-                                  img: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=500&q=80'
+                                  img: 'photos/photo-1579783902614-a3fb3927b6a5.jpg'
                                 }
                               ].map((tr, i) => (
                                 <div
@@ -15979,7 +15070,6 @@ function KhojoAppContent() {
                               ))}
                             </div>
                           </section>
-
                           <section>
                             <h2 className="text-[15px] font-bold text-[#141318] mb-2.5">
                               Squads
@@ -15990,13 +15080,13 @@ function KhojoAppContent() {
                                   id: 'weekend-warriors',
                                   name: 'Panaroid\nPolaroid',
                                   badge: 'New Trip Soon!',
-                                  img: 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=500&q=80'
+                                  img: 'photos/photo-1526047932273-341f2a7631f9.jpg'
                                 },
                                 {
                                   id: 'himalayan-nomads',
                                   name: 'Sunday\nSkaters',
                                   badge: null,
-                                  img: 'https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e?auto=format&fit=crop&w=500&q=80'
+                                  img: 'photos/photo-1520045892732-304bc3ac5d8e.jpg'
                                 }
                               ].map((sq, i) => (
                                 <div
@@ -16038,7 +15128,6 @@ function KhojoAppContent() {
                           </section>
                         </div>
                       )}
-
                       {/* SUB-TAB 2: PHOTO GRID & CITY HIGHLIGHTS */}
                       {profileSubTab === 'grid' && (
                         <div>
@@ -16071,7 +15160,6 @@ function KhojoAppContent() {
                               );
                             })}
                           </div>
-
                           <div className="grid grid-cols-3 gap-0.5">
                             {filteredGrid.map((photo) => (
                               <div
@@ -16089,7 +15177,6 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       )}
-
                       {/* SUB-TAB 3: FEATURED POST ("Dehradun") */}
                       {profileSubTab === 'featured' && (
                         <div className="p-4">
@@ -16119,7 +15206,6 @@ function KhojoAppContent() {
                               </span>
                             </div>
                           </div>
-
                           <h3 className="text-[16px] font-extrabold text-[#141318] mb-1">
                             Dehradun
                           </h3>
@@ -16127,19 +15213,18 @@ function KhojoAppContent() {
                             This has become my new favorite place in the world. Amazing
                             mountain views
                           </p>
-
                           <div
                             onClick={() =>
                               setLightboxPhoto({
                                 city: 'Dehradun',
                                 caption: 'Long-eared owl spotted near Mussoorie ridge',
-                                url: 'https://images.unsplash.com/photo-1579202673506-ca3ce28943ef?auto=format&fit=crop&w=800&q=80'
+                                url: 'photos/photo-1579202673506-ca3ce28943ef.jpg'
                               })
                             }
                             className="relative rounded-2xl overflow-hidden cursor-pointer"
                           >
                             <img
-                              src="https://images.unsplash.com/photo-1579202673506-ca3ce28943ef?auto=format&fit=crop&w=800&q=80"
+                              src="photos/photo-1579202673506-ca3ce28943ef.jpg"
                               alt="Dehradun Wildlife"
                               className="w-full h-80 object-cover"
                             />
@@ -16152,24 +15237,19 @@ function KhojoAppContent() {
                           </div>
                         </div>
                       )}
-
                       {/* SUB-TAB 4: INTERACTIVE BUCKET LIST */}
                       {profileSubTab === 'bucket' && (
                         <div className="bg-[#F6F6F8] min-h-[360px] p-4 space-y-2.5">
                           <h2 className="text-[15px] font-bold text-[#141318] mb-2">
                             Bucket list
                           </h2>
-
                           {bucketList.map((item) => (
                             <button
                               key={item.id}
-                              onClick={() =>
-                                setBucketList((prev) =>
-                                  prev.map((b) =>
-                                    b.id === item.id ? { ...b, done: !b.done } : b
-                                  )
-                                )
-                              }
+                              onClick={async()=>{
+                                const row=await write('bucket-'+item.id,()=>khojoApi.toggleBucket(item.id))
+                                if(row)setBucketList(prev=>prev.map(b=>b.id===row.id?{...b,done:row.is_done}:b))
+                              }}
                               className="w-full bg-white rounded-xl px-4 py-3.5 border border-gray-200/80 shadow-2xs flex items-center gap-3 text-left"
                             >
                               <span
@@ -16186,7 +15266,6 @@ function KhojoAppContent() {
                               </span>
                             </button>
                           ))}
-
                           {isAddingBucket ? (
                             <div className="bg-white rounded-xl p-2.5 border border-[#F58220] flex items-center gap-2">
                               <input
@@ -16198,16 +15277,11 @@ function KhojoAppContent() {
                                 className="flex-1 text-xs px-2 py-1 focus:outline-none"
                               />
                               <button
-                                onClick={() => {
-                                  if (!newBucketText.trim()) return;
-                                  setBucketList((prev) => [
-                                    ...prev,
-                                    {
-                                      id: `bl-${Date.now()}`,
-                                      text: newBucketText.trim(),
-                                      done: false
-                                    }
-                                  ]);
+                                onClick={async()=>{
+                                  if(!newBucketText.trim())return
+                                  const row=await write('addBucket',()=>khojoApi.addBucket(newBucketText.trim()))
+                                  if(!row)return
+                                  setBucketList(prev=>[...prev,{id:row.id,text:row.title,done:row.is_done}])
                                   setNewBucketText('');
                                   setIsAddingBucket(false);
                                 }}
@@ -16228,7 +15302,6 @@ function KhojoAppContent() {
                         </div>
                       )}
                     </div>
-
                     {/* Badges & Eco-Conduct Score Modal */}
                     {showBadgesModal && (
                       <div
@@ -16264,7 +15337,6 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     )}
-
                     {/* Fullscreen Photo Lightbox */}
                     {lightboxPhoto && (
                       <div
@@ -16293,7 +15365,6 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
             {/* ============================================================
                 SCREEN 6B: EDIT PROFILE ("Your Information" + Pacing + Settings)
             ============================================================ */}
@@ -16313,7 +15384,6 @@ function KhojoAppContent() {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-black/25" />
-
                     <button
                       onClick={() => setScreen('profile')}
                       aria-label="Back to Profile"
@@ -16321,16 +15391,14 @@ function KhojoAppContent() {
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
-
                     <button
-                      onClick={() => showToast('Cover photo updated!')}
+                        onClick={()=>pickPhoto(url=>setProfileData(prev=>({...prev,coverUrl:url})))}
                       aria-label="Edit cover photo"
                       className="absolute top-11 right-3.5 w-8 h-8 rounded-full bg-[#4B4D54]/90 text-white flex items-center justify-center shadow"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                   </div>
-
                   <div className="px-4 -mt-12 relative z-10">
                     <div className="relative w-[96px] h-[96px]">
                       <img
@@ -16339,19 +15407,17 @@ function KhojoAppContent() {
                         className="w-[96px] h-[96px] rounded-full object-cover border-[3px] border-white shadow-md"
                       />
                       <button
-                        onClick={() => showToast('Profile photo updated!')}
+                        onClick={()=>pickPhoto(url=>setProfileData(prev=>({...prev,avatarUrl:url})))}
                         aria-label="Edit avatar"
                         className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-[#4B4D54] text-white flex items-center justify-center shadow border border-white/40"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                     </div>
-
                     <h1 className="text-[18px] font-extrabold mt-3 pb-2.5 border-b border-gray-200">
                       Your Information
                     </h1>
                   </div>
-
                   <div className="px-4 pt-3 space-y-3.5">
                     {/* Full Name */}
                     <div>
@@ -16402,7 +15468,6 @@ function KhojoAppContent() {
                         </div>
                       )}
                     </div>
-
                     {/* Username */}
                     <div>
                       <div className="text-[11px] text-[#8E9099]">Username</div>
@@ -16449,7 +15514,6 @@ function KhojoAppContent() {
                         </div>
                       )}
                     </div>
-
                     {/* Gender & Pronouns */}
                     <div className="grid grid-cols-2 gap-4">
                       <div>
@@ -16475,7 +15539,6 @@ function KhojoAppContent() {
                           </button>
                         </div>
                       </div>
-
                       <div>
                         <div className="text-[11px] text-[#8E9099]">Pronouns</div>
                         <div className="flex items-center justify-between mt-0.5">
@@ -16500,7 +15563,6 @@ function KhojoAppContent() {
                         </div>
                       </div>
                     </div>
-
                     {/* Bio */}
                     <div className="pb-3.5 border-b border-gray-200">
                       <div className="text-[11px] text-[#8E9099]">Bio</div>
@@ -16547,7 +15609,6 @@ function KhojoAppContent() {
                         </div>
                       )}
                     </div>
-
                     {/* Pacing preference */}
                     <div>
                       <div className="text-[11.5px] text-[#8E9099] mb-2">
@@ -16575,7 +15636,6 @@ function KhojoAppContent() {
                         })}
                       </div>
                     </div>
-
                     {/* Interests */}
                     <div className="pb-4 border-b border-gray-200">
                       <div className="flex items-center justify-between mb-2">
@@ -16592,7 +15652,6 @@ function KhojoAppContent() {
                           <span>Edit</span>
                         </button>
                       </div>
-
                       <div className="flex flex-wrap gap-2">
                         {profileData.interests.map((tag) => (
                           <span
@@ -16615,7 +15674,6 @@ function KhojoAppContent() {
                           </span>
                         ))}
                       </div>
-
                       {editFieldKey === 'interests' && (
                         <div className="flex items-center gap-2 mt-2.5">
                           <input
@@ -16642,7 +15700,6 @@ function KhojoAppContent() {
                         </div>
                       )}
                     </div>
-
                     {/* Settings Button */}
                     <button
                       type="button"
@@ -16659,7 +15716,6 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 6C: SETTINGS (Credits 1500k, App Theme Light/Dark, Logout, Account Settings)
             ============================================================ */}
@@ -16679,7 +15735,6 @@ function KhojoAppContent() {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-black/25" />
-
                     <button
                       onClick={() => setScreen('editProfile')}
                       aria-label="Back to Edit Profile"
@@ -16688,7 +15743,6 @@ function KhojoAppContent() {
                       <ChevronLeft className="w-4 h-4" />
                     </button>
                   </div>
-
                   <div className="px-4 -mt-12 relative z-10">
                     <div className="relative w-[96px] h-[96px]">
                       <img
@@ -16697,12 +15751,10 @@ function KhojoAppContent() {
                         className="w-[96px] h-[96px] rounded-full object-cover border-[3px] border-white shadow-md"
                       />
                     </div>
-
                     <h1 className="text-[18px] font-extrabold mt-3 pb-2.5 border-b border-gray-200">
                       Your Information
                     </h1>
                   </div>
-
                   <div className="px-4 pt-5 space-y-6">
                     <button
                       type="button"
@@ -16717,17 +15769,15 @@ function KhojoAppContent() {
                           Credits
                         </span>
                       </div>
-
                       <div className="flex items-center gap-1">
                         <span className="text-[13.5px] font-medium text-[#6E717A]">
-                          {settingsCredits}
+                          {walletCoinsBalance.toLocaleString('en-IN')}
                         </span>
                         <span className="w-4 h-4 rounded-full bg-[#F58220] text-white text-[9.5px] font-black flex items-center justify-center">
                           k
                         </span>
                       </div>
                     </button>
-
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-[13.5px] text-[#555761]">App Theme</span>
                       <div className="grid grid-cols-2 bg-[#F4F4F6] p-1 rounded-full w-48">
@@ -16753,7 +15803,6 @@ function KhojoAppContent() {
                         })}
                       </div>
                     </div>
-
                     <div className="grid grid-cols-2 gap-2.5 pt-1">
                       <button
                         type="button"
@@ -16769,7 +15818,6 @@ function KhojoAppContent() {
                       >
                         Logout
                       </button>
-
                       <button
                         type="button"
                         onClick={() => {
@@ -16785,10 +15833,9 @@ function KhojoAppContent() {
                         Account Settings
                       </button>
                     </div>
-
                     <p className="text-center text-[10.5px] text-gray-400 pt-1">
                       Click here to see{' '}
-                      <span className="underline cursor-pointer">
+                      <span className="underline cursor-pointer" onClick={e=>{e.stopPropagation();setTerms(true)}}>
                         Terms &amp; Conditions
                       </span>
                     </p>
@@ -16796,7 +15843,6 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 6D: ACCOUNT SETTINGS + CHANGE PASSWORD & DELETE ACCOUNT MODALS
             ============================================================ */}
@@ -16816,7 +15862,6 @@ function KhojoAppContent() {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-black/25" />
-
                     <button
                       onClick={() => setScreen('profileSettings')}
                       aria-label="Back to Settings"
@@ -16825,7 +15870,6 @@ function KhojoAppContent() {
                       <ChevronLeft className="w-4 h-4" />
                     </button>
                   </div>
-
                   <div className="px-4 -mt-12 relative z-10">
                     <div className="relative w-[96px] h-[96px]">
                       <img
@@ -16834,12 +15878,10 @@ function KhojoAppContent() {
                         className="w-[96px] h-[96px] rounded-full object-cover border-[3px] border-white shadow-md"
                       />
                     </div>
-
                     <h1 className="text-[18px] font-extrabold mt-3 pb-2.5 border-b border-gray-200">
                       Your Information
                     </h1>
                   </div>
-
                   <div className="px-4 pt-4 space-y-4">
                     <div>
                       <div className="text-[11px] text-[#8E9099]">Email</div>
@@ -16891,7 +15933,6 @@ function KhojoAppContent() {
                               </button>
                             )}
                           </div>
-
                           <button
                             onClick={() => {
                               setEditFieldKey('email');
@@ -16905,7 +15946,6 @@ function KhojoAppContent() {
                         </div>
                       )}
                     </div>
-
                     <div className="pb-3.5 border-b border-gray-200">
                       <div className="text-[11px] text-[#8E9099]">Phone</div>
                       <div className="flex items-center gap-2 mt-0.5">
@@ -16918,7 +15958,6 @@ function KhojoAppContent() {
                         </span>
                       </div>
                     </div>
-
                     <div className="pb-3.5 border-b border-gray-200">
                       <div className="text-[11px] text-[#8E9099]">Location</div>
                       {editFieldKey === 'location' ? (
@@ -16963,7 +16002,6 @@ function KhojoAppContent() {
                         </div>
                       )}
                     </div>
-
                     <div className="grid grid-cols-2 gap-2.5 pt-1">
                       <button
                         type="button"
@@ -16976,7 +16014,6 @@ function KhojoAppContent() {
                       >
                         Change Password
                       </button>
-
                       <button
                         type="button"
                         onClick={() => setShowDeleteAccountModal(true)}
@@ -16989,16 +16026,14 @@ function KhojoAppContent() {
                         Delete Account
                       </button>
                     </div>
-
                     <p className="text-center text-[10.5px] text-gray-400 pt-1">
                       Click here to see{' '}
-                      <span className="underline cursor-pointer">
+                      <span className="underline cursor-pointer" onClick={e=>{e.stopPropagation();setTerms(true)}}>
                         Terms &amp; Conditions
                       </span>
                     </p>
                   </div>
                 </div>
-
                 {/* Modal: Change Password */}
                 {showChangePasswordModal && (
                   <div className="absolute inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center px-4">
@@ -17025,7 +16060,6 @@ function KhojoAppContent() {
                           )}
                         </button>
                       </div>
-
                       <label className="block text-[14.5px] font-extrabold mt-4 mb-1.5">
                         New Password
                       </label>
@@ -17048,7 +16082,6 @@ function KhojoAppContent() {
                           )}
                         </button>
                       </div>
-
                       <button
                         type="button"
                         onClick={() => {
@@ -17065,7 +16098,6 @@ function KhojoAppContent() {
                     </div>
                   </div>
                 )}
-
                 {/* Modal: Delete Account */}
                 {showDeleteAccountModal && (
                   <div className="absolute inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center px-4">
@@ -17075,7 +16107,6 @@ function KhojoAppContent() {
                         <br />
                         <span className="text-[#EA5B0C]">Delete</span> your account?
                       </h3>
-
                       <label className="block text-[11px] font-medium text-[#555761] mb-1.5">
                         Enter your password to delete your account
                       </label>
@@ -17098,12 +16129,10 @@ function KhojoAppContent() {
                           )}
                         </button>
                       </div>
-
                       <div className="flex items-center justify-center gap-1.5 mt-3 mb-5 text-[11px] font-medium text-[#555761]">
                         <AlertCircle className="w-4 h-4 fill-[#555761] text-white" />
                         <span>This action cannot be undone</span>
                       </div>
-
                       <div className="grid grid-cols-2 gap-2.5">
                         <button
                           type="button"
@@ -17132,7 +16161,6 @@ function KhojoAppContent() {
                 )}
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 6E: KHOJO COINS / ADD CREDITS WALLET SCREEN
             ============================================================ */}
@@ -17156,7 +16184,6 @@ function KhojoAppContent() {
                   </h1>
                   <div className="w-6" />
                 </div>
-
                 <div className="bg-white px-4 py-3 flex items-center gap-2 border-b border-gray-100">
                   <Wallet className="w-5 h-5 text-[#4B4D54] fill-[#4B4D54]" />
                   <span className="text-[16px] font-medium text-[#6E717A]">
@@ -17166,13 +16193,11 @@ function KhojoAppContent() {
                     k
                   </span>
                 </div>
-
                 <div className="flex-1 bg-white px-4 pt-5 pb-6 flex flex-col justify-between">
                   <div>
                     <h2 className="text-[15px] font-extrabold text-[#141318] mb-3.5">
                       Add Credits
                     </h2>
-
                     <div className="grid grid-cols-2 gap-3">
                       {[
                         { coins: 500, price: '₹480', discount: null },
@@ -17220,12 +16245,13 @@ function KhojoAppContent() {
                       })}
                     </div>
                   </div>
-
                   <button
                     type="button"
-                    onClick={() => {
-                      setWalletCoinsBalance((b) => b + selectedCoinPack);
-                      setSettingsCredits((c) => c + selectedCoinPack);
+                    onClick={async()=>{
+                      const prices={500:480,1000:900,2000:1750,5000:4000}
+                      const result=await write('coins',()=>khojoApi.topUpCoins(selectedCoinPack,prices[selectedCoinPack]))
+                      if(!result)return
+                      setWalletCoinsBalance(result.balance);
                       showToast(`Added ${selectedCoinPack.toLocaleString()} Khojo Coins!`);
                     }}
                     style={{
@@ -17233,12 +16259,11 @@ function KhojoAppContent() {
                     }}
                     className="w-full py-3 rounded-xl text-white text-[14px] font-bold shadow-md"
                   >
-                    Buy Now!
+                    Add demo coins
                   </button>
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 7: NOTIFICATIONS SCREEN
             ============================================================ */}
@@ -17261,7 +16286,6 @@ function KhojoAppContent() {
                     Notifications
                   </h1>
                 </div>
-
                 <div className="flex-1 overflow-y-auto px-4 pt-4 pb-8 space-y-5 scrollbar-none">
                   <section>
                     <h2 className="text-[14.5px] font-bold text-[#141318] mb-2.5">
@@ -17275,7 +16299,7 @@ function KhojoAppContent() {
                       className="relative h-[160px] rounded-2xl overflow-hidden shadow-sm cursor-pointer group"
                     >
                       <img
-                        src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80"
+                        src="photos/photo-1464822759023-fed622ff2c3b.jpg"
                         alt="Manali Moments"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
@@ -17290,7 +16314,6 @@ function KhojoAppContent() {
                       </div>
                     </div>
                   </section>
-
                   <section>
                     <h2 className="text-[14.5px] font-bold text-[#141318] mb-1">Today</h2>
                     <div className="divide-y divide-gray-100">
@@ -17303,7 +16326,7 @@ function KhojoAppContent() {
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <img
-                            src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80"
+                            src="photos/photo-1506794778202-cad84cf45f1d.jpg"
                             alt="@AmitP"
                             className="w-11 h-11 rounded-full object-cover shrink-0"
                           />
@@ -17316,7 +16339,6 @@ function KhojoAppContent() {
                           03:00PM
                         </span>
                       </div>
-
                       <div
                         onClick={() => {
                           setShowBadgesModal(true);
@@ -17339,7 +16361,6 @@ function KhojoAppContent() {
                           02:00PM
                         </span>
                       </div>
-
                       <div
                         onClick={() => {
                           setActiveTab('eco');
@@ -17364,7 +16385,6 @@ function KhojoAppContent() {
                       </div>
                     </div>
                   </section>
-
                   <section>
                     <h2 className="text-[14.5px] font-bold text-[#141318] mb-1">
                       Last 7 Days
@@ -17373,7 +16393,7 @@ function KhojoAppContent() {
                       <div className="py-3 flex items-center justify-between gap-2.5">
                         <div className="flex items-center gap-3 min-w-0">
                           <img
-                            src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80"
+                            src="photos/photo-1500648767791-00dcc994a43e.jpg"
                             alt="@RohanNotFound"
                             className="w-11 h-11 rounded-full object-cover shrink-0"
                           />
@@ -17388,7 +16408,6 @@ function KhojoAppContent() {
                           07:00PM
                         </span>
                       </div>
-
                       <div className="py-3 flex items-center justify-between gap-2.5">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-11 h-11 rounded-full bg-[#6D28D9] text-white flex items-center justify-center shrink-0">
@@ -17408,7 +16427,6 @@ function KhojoAppContent() {
                 </div>
               </div>
             )}
-
             {/* ============================================================
                 SCREEN 8: CHATS LIST, REQUESTS & CONTACT SELECTION
             ============================================================ */}
@@ -17418,7 +16436,6 @@ function KhojoAppContent() {
                   c.name.toLowerCase().includes(chatSearchQuery.toLowerCase())
                 );
                 const isSelectionMode = selectedContactIds.length > 0;
-
                 return (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                     <div
@@ -17503,7 +16520,6 @@ function KhojoAppContent() {
                           <h1 className="text-[19px] font-bold tracking-tight">Chats</h1>
                         </div>
                       )}
-
                       <div className="relative z-10 bg-white rounded-full px-3.5 py-2 flex items-center gap-2.5 shadow-sm">
                         <Search className="w-4 h-4 text-[#F27D24] stroke-[2.5]" />
                         <input
@@ -17515,7 +16531,6 @@ function KhojoAppContent() {
                         />
                       </div>
                     </div>
-
                     <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-6 scrollbar-none">
                       {chatsViewMode === 'messages' ? (
                         <>
@@ -17530,7 +16545,6 @@ function KhojoAppContent() {
                               {chatRequests.length} Requests
                             </button>
                           </div>
-
                           <div className="divide-y divide-gray-100">
                             {filteredChats.map((chat) => {
                               const isSelected = selectedContactIds.includes(chat.id);
@@ -17576,7 +16590,6 @@ function KhojoAppContent() {
                                         />
                                       </div>
                                     )}
-
                                     <div className="min-w-0">
                                       <h3 className="text-[14px] font-bold text-[#141318] truncate">
                                         {chat.name}
@@ -17612,7 +16625,6 @@ function KhojoAppContent() {
                                       </div>
                                     </div>
                                   </div>
-
                                   <div className="flex flex-col items-end gap-1 shrink-0">
                                     <span
                                       className={`text-[10px] font-medium ${
@@ -17623,7 +16635,6 @@ function KhojoAppContent() {
                                     >
                                       {chat.time}
                                     </span>
-
                                     <div className="flex items-center gap-1">
                                       {chat.pinned && (
                                         <Pin className="w-3 h-3 text-gray-400 fill-gray-400 rotate-45" />
@@ -17675,13 +16686,14 @@ function KhojoAppContent() {
                                     </p>
                                   </div>
                                 </div>
-
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   <button
                                     onClick={() => {
                                       setChatRequests((prev) =>
                                         prev.filter((r) => r.id !== req.id)
                                       );
+                                      setChatThreads(prev=>[{...req,handle:'@'+req.name.replaceAll(' ',''),unread:null,muted:false,pinned:false,msgType:'text'},...prev])
+                                      setActiveChatId(req.id)
                                       setChatsViewMode('messages');
                                       setScreen('chatThread');
                                     }}
@@ -17702,30 +16714,26 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
             {/* ============================================================
                 SCREEN 9: CHAT THREAD & MESSAGE SELECTION
             ============================================================ */}
             {screen === 'chatThread' &&
               (() => {
-                const currentChat =
-                  chatThreads.find((c) => c.id === activeChatId) || chatThreads[0];
+                const currentChat=currentThread
                 const isMsgSelectMode = selectedMessageIds.length > 0;
-
                 const toggleSelectMessage = (id) => {
                   setSelectedMessageIds((prev) =>
                     prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
                   );
                 };
-
                 return (
-                  <div className="relative flex-1 flex flex-col bg-[#F5F5F7] overflow-hidden -mt-10">
+                  <div className="kc-thread relative flex-1 flex flex-col bg-[#F5F5F7] overflow-hidden -mt-10">
                     {/* Top Purple Header */}
                     <div
                       style={{
                         background: 'linear-gradient(135deg, #4B1D8C 0%, #2A0D54 100%)'
                       }}
-                      className="relative z-20 pt-11 pb-3.5 px-4 text-white flex items-center justify-between shadow-sm shrink-0"
+                      className="kc-header relative z-20 pt-11 pb-3.5 px-4 text-white flex items-center justify-between shadow-sm shrink-0"
                     >
                       {isMsgSelectMode ? (
                         <>
@@ -17741,11 +16749,15 @@ function KhojoAppContent() {
                               {selectedMessageIds.length} Message Selected
                             </span>
                           </div>
-
                           <div className="flex items-center gap-3.5">
                             <button
                               onClick={() => {
-                                showToast('Saved to gallery');
+                                const items=threadMessages.filter(m=>selectedMessageIds.includes(m.id))
+                                const link=document.createElement('a')
+                                const photo=items.length===1&&items[0].imageUrl
+                                link.href=photo||URL.createObjectURL(new Blob([items.map(m=>m.text||m.title||'Photo').join('\n')],{type:'text/plain'}))
+                                link.download=photo?'Khojo-photo.jpg':'Khojo-messages.txt';link.click()
+                                if(!photo)URL.revokeObjectURL(link.href)
                                 setSelectedMessageIds([]);
                               }}
                               aria-label="Download"
@@ -17754,7 +16766,7 @@ function KhojoAppContent() {
                             </button>
                             <button
                               onClick={() => {
-                                showToast('Message copied');
+                                copyText(threadMessages.filter(m=>selectedMessageIds.includes(m.id)).map(m=>m.text||m.title||'Photo').join('\n'));
                                 setSelectedMessageIds([]);
                               }}
                               aria-label="Copy"
@@ -17781,7 +16793,7 @@ function KhojoAppContent() {
                             </button>
                             <button
                               onClick={() => {
-                                showToast('Forwarded to squad');
+                                setShare(threadMessages.filter(m=>selectedMessageIds.includes(m.id)).map(m=>m.text||m.title||'Photo').join('\n'))
                                 setSelectedMessageIds([]);
                               }}
                               aria-label="Forward"
@@ -17807,7 +16819,7 @@ function KhojoAppContent() {
                               <img
                                 src={
                                   currentChat.avatar ||
-                                  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80'
+                                  'photos/photo-1507003211169-0a1dd7228f2d.jpg'
                                 }
                                 alt={currentChat.name}
                                 className="w-10 h-10 rounded-full object-cover border border-white/30 shrink-0"
@@ -17822,16 +16834,15 @@ function KhojoAppContent() {
                               </div>
                             </div>
                           </div>
-
+                          <CallButtons start={changePanel}/>
                           <div className="relative">
                             <button
-                              onClick={() => setShowThreadMenu(!showThreadMenu)}
+                              onClick={() => {setChatPanel('');setShowThreadMenu(!showThreadMenu)}}
                               aria-label="Chat options"
                               className="p-1.5 rounded-full hover:bg-white/10"
                             >
                               <MoreVertical className="w-5 h-5" />
                             </button>
-
                             {showThreadMenu && (
                               <div
                                 onClick={() => setShowThreadMenu(false)}
@@ -17844,7 +16855,7 @@ function KhojoAppContent() {
                                   Contact Info &amp; Media
                                 </button>
                                 <button
-                                  onClick={() => setSelectedMessageIds(['m4'])}
+                                  onClick={() => setSelectedMessageIds([threadMessages.find(m=>m.type!=='date')?.id].filter(Boolean))}
                                   className="w-full px-3.5 py-2 text-left hover:bg-gray-50"
                                 >
                                   Select Messages
@@ -17855,11 +16866,11 @@ function KhojoAppContent() {
                         </>
                       )}
                     </div>
-
                     {/* Travel Doodle Wallpaper + Scrollable Messages */}
-                    <div className="relative flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5 scrollbar-none">
-                      <TravelDoodleWallpaper />
-
+                    <TravelDoodleWallpaper />
+                    <div ref={chatScroller} onClickCapture={e=>{
+                      if(chatPanel||showThreadMenu){e.stopPropagation();setChatPanel('');setShowThreadMenu(false)}
+                    }} className="relative flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5 scrollbar-none">
                       {threadMessages.map((msg) => {
                         if (msg.type === 'date') {
                           return (
@@ -17873,10 +16884,8 @@ function KhojoAppContent() {
                             </div>
                           );
                         }
-
                         const isMe = msg.sender === 'me';
                         const isSelected = selectedMessageIds.includes(msg.id);
-
                         return (
                           <div
                             key={msg.id}
@@ -17885,7 +16894,7 @@ function KhojoAppContent() {
                               isMe ? 'justify-end' : 'justify-start'
                             } ${isSelected ? 'bg-black/15' : ''} cursor-pointer`}
                           >
-                            {msg.type === 'image' ? (
+                            {msg.type==='tool' ? <ToolMessage item={msg} update={patch=>setThreadMessages(items=>items.map(row=>row.id===msg.id?{...row,...patch}:row))}/> : msg.type === 'image' ? (
                               <div className="relative w-52 h-36 rounded-2xl overflow-hidden shadow-sm">
                                 <img
                                   src={msg.imageUrl}
@@ -17939,13 +16948,21 @@ function KhojoAppContent() {
                                     : 'bg-white text-[#141318] rounded-bl-sm'
                                 }`}
                               >
+                                {msg.story && (
+                                  <button className="story-bubble" aria-label={'Open story from '+msg.story.name}
+                                    onClick={e=>{e.stopPropagation();setActiveStory(msg.story)}}>
+                                    <img src={msg.story.photo} alt=""/>
+                                    <span>{msg.story.name==='You'?'Your story':msg.story.name+'’s story'}
+                                      <small>{msg.story.location}</small>
+                                    </span>
+                                  </button>
+                                )}
                                 {msg.quote && (
                                   <div className="mb-1.5 rounded-lg bg-[#F3F4F6] border-l-[3px] border-[#F27D24] px-2.5 py-1.5 text-[10.5px] text-[#6E717A] leading-snug">
                                     {msg.quote}
                                   </div>
                                 )}
-
-                                <p className="text-[12.5px] leading-snug">
+                                <p className="text-[12.5px] leading-snug break-words">
                                   {msg.senderLabel && isMsgSelectMode && (
                                     <span
                                       style={{ color: msg.senderColor }}
@@ -17958,7 +16975,6 @@ function KhojoAppContent() {
                                     ? `${msg.text.slice(0, 195)}...`
                                     : msg.text}
                                 </p>
-
                                 <div
                                   className={`flex items-center justify-between gap-2 mt-1 text-[9.5px] ${
                                     isMe ? 'text-white/85' : 'text-gray-400'
@@ -17988,82 +17004,12 @@ function KhojoAppContent() {
                         );
                       })}
                     </div>
-
-                    {/* Message Composer Bar */}
-                    <div className="relative z-20 bg-white border-t border-gray-200 px-3 py-2">
-                      {replyingToMessage && (
-                        <div className="mb-1.5 px-3 py-1.5 rounded-lg bg-gray-100 border-l-[3px] border-[#F27D24] flex items-center justify-between text-[11px] text-[#555761]">
-                          <span className="truncate">
-                            Replying to: {replyingToMessage.text || 'Media'}
-                          </span>
-                          <button onClick={() => setReplyingToMessage(null)}>
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          if (!newMessageText.trim()) return;
-                          setThreadMessages((prev) => [
-                            ...prev,
-                            {
-                              id: `m-${Date.now()}`,
-                              sender: 'me',
-                              type: 'text',
-                              quote: replyingToMessage
-                                ? replyingToMessage.text || 'Shared photo'
-                                : null,
-                              text: newMessageText.trim(),
-                              time: '03:01PM'
-                            }
-                          ]);
-                          setNewMessageText('');
-                          setReplyingToMessage(null);
-                        }}
-                        className="flex items-center gap-2"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setThreadMessages((prev) => [
-                              ...prev,
-                              {
-                                id: `m-trip-${Date.now()}`,
-                                sender: 'me',
-                                type: 'trip',
-                                location: 'Manali, Himachal Pradesh',
-                                title: 'Manali Moments',
-                                tags: ['Adventure', 'Nature'],
-                                duration: '3D/2N',
-                                imageUrl:
-                                  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=700&q=80',
-                                time: '03:02PM'
-                              }
-                            ]);
-                          }}
-                          aria-label="Share trip card"
-                          className="p-2 rounded-full bg-[#F6F6F8] text-[#555761] hover:text-[#F27D24]"
-                        >
-                          <Paperclip className="w-4 h-4" />
-                        </button>
-                        <input
-                          type="text"
-                          value={newMessageText}
-                          onChange={(e) => setNewMessageText(e.target.value)}
-                          placeholder="Type a message..."
-                          className="flex-1 bg-[#F6F6F8] rounded-full px-3.5 py-2 text-xs text-[#141318] focus:outline-none"
-                        />
-                        <button
-                          type="submit"
-                          aria-label="Send message"
-                          className="w-9 h-9 rounded-full bg-[#F27D24] text-white flex items-center justify-center shadow-sm"
-                        >
-                          <Send className="w-4 h-4" />
-                        </button>
-                      </form>
-                    </div>
-
+                    <ChatComposer key={threadKey} panel={chatPanel} change={changePanel}
+                      send={sendChatItem} draft={newMessageText} setDraft={setNewMessageText}
+                      contacts={chatThreads.filter(c=>!blocked[c.id]&&!c.isSquadLogo)}
+                      quote={replyingToMessage ? replyingToMessage.text || 'Shared photo' : ''}
+                      cancelReply={()=>setReplyingToMessage(null)} notify={showToast}/>
+                    {inCall&&<DemoCall contact={currentChat} video={chatPanel==='videoCall'} end={sendChatItem}/>}
                     {/* Delete Messages Confirmation Modal */}
                     {showDeleteMsgModal && (
                       <div className="absolute inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center px-5">
@@ -18074,7 +17020,6 @@ function KhojoAppContent() {
                               ? '3 Messages?'
                               : `${selectedMessageIds.length} Messages?`}
                           </h3>
-
                           <div className="space-y-2.5">
                             <button
                               onClick={() => {
@@ -18089,7 +17034,6 @@ function KhojoAppContent() {
                             >
                               Delete for All
                             </button>
-
                             <button
                               onClick={() => {
                                 setThreadMessages((prev) =>
@@ -18103,7 +17047,6 @@ function KhojoAppContent() {
                             >
                               Delete for Me
                             </button>
-
                             <button
                               onClick={() => setShowDeleteMsgModal(false)}
                               style={{
@@ -18121,14 +17064,12 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
             {/* ============================================================
                 SCREEN 9B: CHAT CONTACT INFO (VIEW PROFILE, MEDIA 52 ITEMS, MUTUAL SQUADS)
             ============================================================ */}
             {screen === 'chatInfo' &&
               (() => {
-                const currentChat =
-                  chatThreads.find((c) => c.id === activeChatId) || chatThreads[0];
+                const currentChat=currentThread
                 return (
                   <div className="relative flex-1 flex flex-col bg-white overflow-hidden -mt-10">
                     <div className="flex-1 overflow-y-auto pb-8 scrollbar-none">
@@ -18146,11 +17087,10 @@ function KhojoAppContent() {
                         >
                           <ChevronLeft className="w-6 h-6 stroke-[2.4]" />
                         </button>
-
                         <img
                           src={
                             currentChat.avatar ||
-                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80'
+                            'photos/photo-1507003211169-0a1dd7228f2d.jpg'
                           }
                           alt={currentChat.name}
                           className="w-24 h-24 rounded-full object-cover shadow-lg border-2 border-white/25 mt-1"
@@ -18162,7 +17102,6 @@ function KhojoAppContent() {
                           {currentChat.handle}
                         </p>
                       </div>
-
                       <div className="px-4 py-4 space-y-2.5 border-b border-gray-200">
                         <button
                           onClick={() => setScreen('profile')}
@@ -18171,7 +17110,6 @@ function KhojoAppContent() {
                           <User className="w-4 h-4" />
                           <span>View Full Profile</span>
                         </button>
-
                         <div className="grid grid-cols-2 gap-2.5">
                           <button
                             onClick={() => {
@@ -18197,9 +17135,8 @@ function KhojoAppContent() {
                             )}
                             <span>{currentChat.muted ? 'Unmute' : 'Mute'}</span>
                           </button>
-
                           <button
-                            onClick={() => showToast('Profile link copied!')}
+                            onClick={() => setShare(currentChat.name+" "+currentChat.handle)}
                             className="py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 flex items-center justify-center gap-2 text-[12.5px] font-medium text-[#7A7C85]"
                           >
                             <Forward className="w-4 h-4" />
@@ -18207,13 +17144,11 @@ function KhojoAppContent() {
                           </button>
                         </div>
                       </div>
-
                       <div className="px-4 py-4 border-b border-gray-200">
                         <div className="flex items-baseline gap-1.5 mb-2.5">
                           <h3 className="text-[14px] font-bold text-[#141318]">Media</h3>
                           <span className="text-[11px] text-[#6E717A]">(52 Items)</span>
                         </div>
-
                         <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
                           {profileGridPhotos.slice(0, 5).map((item) => (
                             <img
@@ -18226,7 +17161,6 @@ function KhojoAppContent() {
                           ))}
                         </div>
                       </div>
-
                       <div className="px-4 py-4 border-b border-gray-200">
                         <h3 className="text-[14px] font-bold text-[#141318] mb-3">
                           Mutual Squads
@@ -18254,18 +17188,16 @@ function KhojoAppContent() {
                           ))}
                         </div>
                       </div>
-
                       <div className="px-4 pt-4 space-y-2.5">
                         <button
-                          onClick={() => showToast(`${currentChat.name} has been blocked`)}
+                          onClick={() => setBlocked(prev=>({...prev,[threadKey]:!prev[threadKey]}))}
                           className="w-full py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-red-50 flex items-center justify-center gap-2 text-[12.5px] font-medium text-[#7A7C85] hover:text-red-600"
                         >
                           <Ban className="w-4 h-4" />
-                          <span>Block User</span>
+                          <span>{blocked[threadKey]?'Unblock user':'Block user'}</span>
                         </button>
-
                         <button
-                          onClick={() => showToast('Report submitted to Khojo Safety')}
+                          onClick={() => showToast('Report recorded in this demo')}
                           className="w-full py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-amber-50 flex items-center justify-center gap-2 text-[12.5px] font-medium text-[#7A7C85] hover:text-amber-700"
                         >
                           <Info className="w-4 h-4" />
@@ -18276,36 +17208,56 @@ function KhojoAppContent() {
                   </div>
                 );
               })()}
-
-            {/* OS Bottom Home Indicator Bar */}
-            <div className="bg-transparent py-1.5 flex justify-center shrink-0">
-              <div
-                className={`h-1 rounded-full bg-black/80 ${
-                  deviceOS === 'ios' ? 'w-32' : 'w-24'
-                }`}
-              />
-            </div>
+            {lightboxPhoto&&['chatInfo','squadProfile'].includes(screen)&&<button aria-label="Close photo" className="absolute inset-0 bg-black/95 z-50 flex items-center justify-center" onClick={()=>setLightboxPhoto(null)}><img src={lightboxPhoto.url} alt={lightboxPhoto.caption} className="w-full max-h-full object-contain"/><X className="absolute top-12 right-4 text-white"/></button>}
+            {terms&&<div className="overlay" onClick={()=>setTerms(false)}><section className="sheet"><h3 className="font-bold">Prototype terms</h3><p className="my-3 text-sm leading-relaxed">Use sample information for this private demo. Your changes and photos stay in this browser session. Restarting the app or refreshing this page clears them. Sign-ins, payments and bookings are simulated.</p><button className="sheet-row">Close</button></section></div>}
+            {commentPost&&<Comments key={commentPost.id} post={commentPost} profile={profileData}
+              comments={postComments[commentPost.id]??[]}
+              update={comments=>setPostComments(prev=>({...prev,[commentPost.id]:comments}))}
+              close={()=>setCommentPost(null)}/>}
+            {options&&<div className="overlay" onClick={()=>setOptions(null)}><div className="sheet">
+             <h3 className="font-bold mb-3">{options} options</h3>
+             <button className="sheet-row" onClick={()=>setShare(options+' · Khojo')}>Share in chat</button>
+             <button className="sheet-row" onClick={()=>showToast('Report saved in this demo')}>Report {options.toLowerCase()}</button>
+             <button className="sheet-row">Cancel</button>
+            </div></div>}
+            {share&&<div className="overlay" onClick={()=>setShare('')}><div className="sheet" onClick={e=>e.stopPropagation()}>
+             <div className="flex items-center justify-between"><strong>Share in Khojo</strong><button aria-label="Close sharing" onClick={()=>setShare('')}><X size={20}/></button></div>
+             <p className="text-sm text-gray-600 py-4 break-words">{share}</p>
+             <button className="sheet-row text-purple-900" onClick={()=>{copyText(share);setShare('')}}><Copy size={17}/>Copy text</button>
+             {chatThreads.map(c=><button className="sheet-row" onClick={()=>forward(c,share)} key={c.id}>{c.avatar?<img src={c.avatar} className="w-8 h-8 rounded-full object-cover" alt=""/>:<Users size={22}/>}{c.name}</button>)}
+            </div></div>}
+            {activeStory && <StoryViewer key={activeStory.id}
+              story={activeStory}
+              liked={!!storyLikes[activeStory.id]}
+              recipients={chatThreads.filter(c=>!blocked[c.id])}
+              link={stories.some(st=>st.id===activeStory.id)
+                ? 'https://khojo-travel-prototype.teamkhojo.chatgpt.site/#story/'+activeStory.id
+                : undefined}
+              onClose={()=>setActiveStory(null)}
+              onLike={()=>setStoryLikes(likes=>({...likes,[activeStory.id]:!likes[activeStory.id]}))}
+              onReply={text=>replyToStory(activeStory,text)}
+              onShare={ids=>deliverStory(activeStory,chatThreads.filter(c=>ids.includes(c.id)&&!blocked[c.id]))}
+              onRepost={()=>{
+                const repost={...activeStory,id:Date.now(),name:'You',avatar:profileData.avatarUrl,originalAuthor:activeStory.name}
+                setUserStories(prev=>[repost,...prev])
+                showToast('Added to your story')
+              }}
+              notify={showToast}
+            />}
+            <div className={'homebar '+(['splash','signin'].includes(screen)?'light':'')} style={deviceOS==='ios'?{}:{width:'24%',left:'38%'}}/>
           </div>
         </div>
-      </div>
-
-      {/* Subtle Footer Hint */}
-      <p className="text-[11px] text-[#6E717A] mt-3 text-center">
-        Khojo Light Mode Prototype • Use top pills to jump across{' '}
-        <strong className="text-[#3B126E]">5. Home</strong>,{' '}
-        <strong className="text-[#3B126E]">5c. Local Business</strong>,{' '}
-        <strong className="text-[#3B126E]">6. Profile</strong>,{' '}
-        <strong className="text-[#3B126E]">6b. Edit &amp; Settings</strong>, or{' '}
-        <strong className="text-[#3B126E]">8. Chats</strong>.
-      </p>
-    </div>
+    </AppFrame>
   );
 }
-
 export default function App() {
+  const [version,setVersion]=useState(0)
   return (
     <KhojoErrorBoundary>
-      <KhojoAppContent />
+      <KhojoAppContent key={version} restart={()=>setVersion(v=>v+1)}/>
     </KhojoErrorBoundary>
   );
+}
+function AppFrame(props){
+  return Capacitor.isNativePlatform()?<main className="k-native">{props.children}</main>:<Studio {...props}/>
 }
